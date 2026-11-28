@@ -20,7 +20,7 @@ import userRoutes from "./src/routes/website/user.routes.js";
 import adminRoutes from "./src/routes/admin/admin.routes.js"
 import adminServiceRoutes from "./src/routes/admin/service.routes.js"
 import userServiceRoutes from  "./src/routes/website/service.routes.js"
-
+import adminSlotRoutes from "./src/routes/admin/slot.routes.js"
 await connectDb();
 
 server.get("/",(req,res)=>{
@@ -30,6 +30,7 @@ server.get("/",(req,res)=>{
 //admin
 adminRoutes(server)
 adminServiceRoutes(server)
+adminSlotRoutes(server)
 
 //website
 userRoutes(server)

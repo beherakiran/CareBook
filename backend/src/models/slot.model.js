@@ -25,7 +25,11 @@ const slotSchema = new mongoose.Schema({
     updated_at:{
            type: Date,
         default: Date.now
-    }
+    },
+    deleted_at: {
+    type: Date,
+    default: null
+}
 });
 
 slotSchema.index(

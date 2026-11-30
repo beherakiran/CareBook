@@ -97,3 +97,99 @@ export const book = async (request, response) => {
     });
   }
 };
+
+
+export const myAppointments = async (request, response) => {
+  try {
+    const appointments = await appointmentModel
+      .find({
+        user_id: request.userId,
+      })
+      .populate("user_id", "name email")
+      .populate("service_id", "service_name price duration")
+      .populate("slot_id", "date start_time end_time")
+      .sort({ created_at: -1 });
+
+    return response.status(200).send({
+      _status: true,
+      _message: "My appointments fetched successfully.",
+      _data: appointments,
+    });
+  } catch (error) {
+    console.log(error);
+
+    return response.status(500).send({
+      _status: false,
+      _message: "Something went wrong.",
+      _data: null,
+    });
+  }
+};
+
+export const cancelAppointment = async (request, response) => {
+  try {
+    const { appointment_id } = request.params;
+
+    if (!appointment_id) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Appointment ID is required.",
+        _data: null,
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(appointment_id)) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Invalid appointment ID.",
+        _data: null,
+      });
+    }
+
+    const appointment = await appointmentModel.findOne({
+      _id: appointment_id,
+      user_id: request.userId,
+      appointment_status: "booked",
+    }).populate("slot_id");
+
+    if (!appointment) {
+      return response.status(404).send({
+        _status: false,
+        _message: "Appointment not found or cannot be cancelled.",
+        _data: null,
+      });
+    }
+
+    if (new Date(appointment.slot_id.date) < new Date()) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Past appointments cannot be cancelled.",
+        _data: null,
+      });
+    }
+
+    appointment.appointment_status = "cancelled";
+    appointment.updated_at = new Date();
+    await appointment.save();
+
+    await slotModel.findByIdAndUpdate(appointment.slot_id._id, {
+      status: "available",
+      updated_at: new Date(),
+    });
+
+    return response.status(200).send({
+      _status: true,
+      _message: "Appointment cancelled successfully.",
+      _data: appointment,
+    });
+
+  } catch (error) {
+    console.log(error);
+
+    return response.status(500).send({
+      _status: false,
+      _message: "Something went wrong.",
+      _data: null,
+    });
+  }
+};

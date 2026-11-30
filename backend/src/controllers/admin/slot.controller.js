@@ -48,6 +48,14 @@ export const view = async (request, response) => {
         .skip(skip)
         .limit(limit);
 
+           if (result.length === 0) {
+            return response.status(404).send({
+                _status: false,
+                _message: "No slots found.",
+                _data: null
+            });
+        }
+
         const totalRecords = await slotModel.countDocuments({
             deleted_at: null
         });
@@ -132,7 +140,7 @@ export const update = async (request, response) => {
                 end_time,
                 updated_at: new Date()
             },
-            { new: true }
+            {returnDocument:"after" }
         );
 
         if (!result) {

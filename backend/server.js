@@ -21,6 +21,7 @@ import adminRoutes from "./src/routes/admin/admin.routes.js"
 import adminServiceRoutes from "./src/routes/admin/service.routes.js"
 import userServiceRoutes from  "./src/routes/website/service.routes.js"
 import adminSlotRoutes from "./src/routes/admin/slot.routes.js"
+import userSlotRoutes from "./src/routes/website/slot.routes.js"
 await connectDb();
 
 server.get("/",(req,res)=>{
@@ -35,6 +36,7 @@ adminSlotRoutes(server)
 //website
 userRoutes(server)
 userServiceRoutes(server)
+userSlotRoutes(server)
 
 server.listen(PORT,()=>{
   console.log(`server is running on port ${PORT}`);

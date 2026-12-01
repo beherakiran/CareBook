@@ -1,5 +1,7 @@
 import appointmentModel from "../../models/appointment.model.js";
 import slotModel from "../../models/slot.model.js";
+import mongoose from "mongoose"
+
 
 export const view = async (request, response) => {
   try {
@@ -68,6 +70,65 @@ export const view = async (request, response) => {
         limit,
       },
     });
+  } catch (error) {
+    console.log(error);
+
+    return response.status(500).send({
+      _status: false,
+      _message: "Something went wrong.",
+      _data: null,
+    });
+  }
+};
+
+export const updateStatus = async (request, response) => {
+  try {
+    const { id } = request.params;
+    const { appointment_status } = request.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Invalid appointment ID.",
+        _data: null,
+      });
+    }
+    if (!["completed", "no-show"].includes(appointment_status)) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Invalid appointment status.",
+        _data: null,
+      });
+    }
+    const result = await appointmentModel.findOneAndUpdate(
+      {
+        _id: id,
+        appointment_status: "booked",
+      },
+      {
+        appointment_status: appointment_status,
+        updated_at: new Date(),
+      },
+      {
+        returnDocument: "after",
+      }
+    )
+    .populate("user_id", "name email mobile_number")
+    .populate("service_id", "service_name price duration")
+    .populate("slot_id", "date start_time end_time");
+    if (!result) {
+      return response.status(404).send({
+        _status: false,
+        _message: "Appointment not found or cannot be updated.",
+        _data: null,
+      });
+    }
+    return response.status(200).send({
+      _status: true,
+      _message: "Appointment status updated successfully.",
+      _data: result,
+    });
+
   } catch (error) {
     console.log(error);
 

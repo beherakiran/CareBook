@@ -1,6 +1,6 @@
 import slotModel from "../../models/slot.model.js";
 
-export const view = async (request, response) => {
+export const view = async (request, response,next) => {
   try {
     const result = await slotModel.find({
       status: "available",
@@ -22,16 +22,12 @@ export const view = async (request, response) => {
     });
   
   } catch (error) {
-    return response.status(500).send({
-      _status: false,
-      _message: "Something went wrong.",
-      _data: null,
-    });
+    next(error);
   }
 };
 
 
-export const details = async (request, response) => {
+export const details = async (request, response,next) => {
     try {
         const { id } = request.params;
 
@@ -56,13 +52,7 @@ export const details = async (request, response) => {
         });
 
     } catch (error) {
-        console.log(error);
-
-        return response.status(500).send({
-            _status: false,
-            _message: "Something went wrong.",
-            _data: null
-        });
+        next(error);
     }
 };
 

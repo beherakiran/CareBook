@@ -1,10 +1,11 @@
 import ServiceModel from "../../models/service.model.js";
 
-export const create = async (request, response) => {
-  ServiceModel.findOne({
-    service_name: request.body.service_name,
+export const create = async (request, response,next) => {
+  try{
+  const existingService = await ServiceModel.findOne({
+   service_name: request.body.service_name,
     deleted_at: null,
-  }).then((existingService) => {
+  });
     if (existingService) {
       const data = {
         _status: false,
@@ -14,33 +15,23 @@ export const create = async (request, response) => {
       return response.status(409).send(data);
     }
 
-    ServiceModel(request.body)
-      .save()
-      .then((result) => {
+   const result = await new ServiceModel(request.body).save();
+      
+      
         const data = {
           _status: true,
           _message: "record created",
           _data: result,
         };
         return response.status(201).send(data);
-      })
-      .catch((err) => {
-        var errorMessage = {};
-        for (var key in err.errors) {
-          errorMessage[key] = err.errors[key].message;
-        }
-        const data = {
-          _status: false,
-          _message: "Something went wrong",
-          _error: errorMessage,
-          _data: "",
-        };
-        return response.status(400).send(data);
-      });
-  });
+      }
+  catch (error) {
+    next(error)
+  }
 };
 
-export const view = async (request, response) => {
+export const view = async (request, response,next) => {
+ try{
   var page = 1;
   var limit = 15;
 
@@ -66,15 +57,14 @@ export const view = async (request, response) => {
 
   var totalRecords = await ServiceModel.countDocuments(condition);
 
-  ServiceModel.find(condition)
+ const result = await ServiceModel.find(condition)
     .select("service_name description price duration status")
     .sort({
       service_name: "asc",
       _id: "desc",
     })
     .limit(limit)
-    .skip(skip)
-    .then((result) => {
+    .skip(skip);
       if (result.length != 0) {
         const data = {
           _status: true,
@@ -102,23 +92,18 @@ export const view = async (request, response) => {
         };
         return response.status(404).send(data);
       }
-    })
-    .catch(() => {
-      const data = {
-        _status: false,
-        _message: "Something went wrong",
-        _data: [],
-      };
-      return response.status(500).send(data);
-    });
+    }
+    catch(error) {
+      next(error);
+    };
 }
 
-export const details = (request, response) => {
-  ServiceModel.findOne({
+export const details = async (request, response,next) => {
+  try {
+ const result = await ServiceModel.findOne({
     _id: request.params.id,
     deleted_at: null,
   })
-    .then((result) => {
       if (result) {
         const data = {
           _status: true,
@@ -134,24 +119,20 @@ export const details = (request, response) => {
         };
         return response.send(data);
       }
-    })
-    .catch(() => {
-      const data = {
-        _status: false,
-        _message: "Something went wrong",
-        _data: [],
-      };
-      return response.send(data);
-    });
-};
+    }
+    catch(error) {
+      next(error);
+    }
+}
 
-export const update = (request, response) => {
-  var dateUpdate = {
-    ...request.body,
-    updated_at: Date.now(),
+export const update = async (request, response,next) => {
+  try {
+    var dateUpdate = {
+      ...request.body,
+      updated_at: Date.now(),
   };
 
-  ServiceModel.updateOne(
+ const result = await ServiceModel.updateOne(
     {
       _id: request.params.id,
       deleted_at: null,
@@ -159,7 +140,7 @@ export const update = (request, response) => {
     dateUpdate,
     { runValidators: true }
   )
-    .then((result) => {
+    
       if (result.matchedCount === 0) {
         return response.send({
           _status: false,
@@ -174,62 +155,45 @@ export const update = (request, response) => {
         _data: result,
       };
       return response.send(data);
-    })
-    .catch((err) => {
-      var errorMessage = {};
-
-      if (err.errors) {
-        for (var key in err.errors) {
-          errorMessage[key] = err.errors[key].message;
-        }
-      }
-
-      const data = {
-        _status: false,
-        _message: "Something went wrong",
-        _error: errorMessage,
-        _data: "",
-      };
-      return response.send(data);
-    });
-};
-
-
-export const deleteService = (request, response) => {
-  ServiceModel.updateOne(
-    {
-      _id: request.params.id,
-      deleted_at: null,
-    },
-    {
-      deleted_at: Date.now(),
     }
-  )
-    .then((result) => {
-      if (result.matchedCount === 0) {
-        return response.send({
-          _status: false,
-          _message: "Service not found",
-          _data: "",
-        });
-      }
-
-      return response.send({
-        _status: true,
-        _message: "record Deleted",
-        _data: result,
-      });
-    })
-    .catch(() => {
-      return response.send({
-        _status: false,
-        _message: "Something went wrong",
-        _data: "",
-      });
-    });
+    catch(error) {
+      next(error);
+    }
 };
 
-export const changeStatus = async (request, response) => {
+
+export const deleteService = async (request, response,next) => {
+  try {
+    const result = await ServiceModel.updateOne(
+      {
+        _id: request.params.id,
+        deleted_at: null,
+      },
+      {
+        deleted_at: Date.now(),
+      }
+    );
+      if (result.matchedCount === 0) {
+      return response.send({
+        _status: false,
+        _message: "Service not found",
+        _data: "",
+      });
+    }
+    return response.send({
+      _status: true,
+      _message: "record Deleted",
+      _data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+         
+
+export const changeStatus = async (request, response,next) => {
+  try {
   const service = await ServiceModel.findOne({
     _id: request.params.id,
     deleted_at: null,
@@ -240,30 +204,23 @@ export const changeStatus = async (request, response) => {
       status: !service.status,
       updated_at: Date.now(),
     };
-
-    ServiceModel.updateOne(
+    const result = await ServiceModel.updateOne(
       { _id: request.params.id },
       dateUpdate
     )
-      .then((result) => {
         return response.status(200).send({
           _status: true,
           _message: "Status changed successfully",
           _data: result,
         });
-      })
-      .catch((error) => {
-        return response.status(500).send({
-          _status: false,
-          _message: "Something went wrong",
-          _data: "",
-        });
-      });
-  } else {
+      } else {
     return response.status(404).send({
       _status: false,
       _message: "Service not found",
       _data: "",
     });
   }
-};
+}catch (error) {
+  next(error);
+}
+}

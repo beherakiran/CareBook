@@ -3,7 +3,7 @@ import slotModel from "../../models/slot.model.js";
 import appointmentModel from "../../models/appointment.model.js";
 import mongoose from "mongoose";
 
-export const book = async (request, response) => {
+export const book = async (request, response,next) => {
   try {
     const { service_id, slot_id } = request.body;
 
@@ -88,18 +88,12 @@ export const book = async (request, response) => {
       _data: result,
     });
   } catch (error) {
-    console.log(error);
-
-    return response.status(500).send({
-      _status: false,
-      _message: "Something went wrong.",
-      _data: null,
-    });
+    next(error);
   }
 };
 
 
-export const myAppointments = async (request, response) => {
+export const myAppointments = async (request, response,next) => {
   try {
     const appointments = await appointmentModel
       .find({
@@ -116,17 +110,11 @@ export const myAppointments = async (request, response) => {
       _data: appointments,
     });
   } catch (error) {
-    console.log(error);
-
-    return response.status(500).send({
-      _status: false,
-      _message: "Something went wrong.",
-      _data: null,
-    });
+    next(error);
   }
 };
 
-export const cancelAppointment = async (request, response) => {
+export const cancelAppointment = async (request, response,next) => {
   try {
     const { appointment_id } = request.params;
 
@@ -184,12 +172,6 @@ export const cancelAppointment = async (request, response) => {
     });
 
   } catch (error) {
-    console.log(error);
-
-    return response.status(500).send({
-      _status: false,
-      _message: "Something went wrong.",
-      _data: null,
-    });
+    next(error);
   }
 };

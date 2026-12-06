@@ -1,6 +1,6 @@
 import slotModel from "../../models/slot.model.js";
 
-export const create = async (request, response) => {
+export const create = async (request, response,next) => {
   try {
     const { date, start_time, end_time } = request.body;
 
@@ -26,16 +26,12 @@ export const create = async (request, response) => {
         _data: null
     });
 }
-    return response.status(500).send({
-      _status: false,
-      _message: "Something went wrong.",
-      _data: null,
-    });
+   next(error);
   }
 };
 
 
-export const view = async (request, response) => {
+export const view = async (request, response,next) => {
     try {
         const page = Number(request.body.page) || 1;
         const limit = Number(request.body.limit) || 10;
@@ -73,17 +69,11 @@ export const view = async (request, response) => {
         });
 
     } catch (error) {
-        console.log(error);
-
-        return response.status(500).send({
-            _status: false,
-            _message: "Something went wrong.",
-            _data: null
-        });
+       next(error);
     }
 };
 
-export const details = async (request, response) => {
+export const details = async (request, response,next) => {
     try {
         const { id } = request.params;
 
@@ -107,17 +97,11 @@ export const details = async (request, response) => {
         });
 
     } catch (error) {
-        console.log(error);
-
-        return response.status(500).send({
-            _status: false,
-            _message: "Something went wrong.",
-            _data: null
-        });
+         next(error);
     }
 };
 
-export const update = async (request, response) => {
+export const update = async (request, response,next) => {
     try {
         const { id } = request.params;
         const { date, start_time, end_time } = request.body;
@@ -158,17 +142,11 @@ export const update = async (request, response) => {
         });
 
     } catch (error) {
-        console.log(error);
-
-        return response.status(500).send({
-            _status: false,
-            _message: "Something went wrong.",
-            _data: null
-        });
+      next(error);
     }
 };
 
-export const deleteSlot = async (request, response) => {
+export const deleteSlot = async (request, response,next) => {
     try {
         const { id } = request.params;
 
@@ -202,12 +180,6 @@ export const deleteSlot = async (request, response) => {
         });
 
     } catch (error) {
-        console.log(error);
-
-        return response.status(500).send({
-            _status: false,
-            _message: "Something went wrong.",
-            _data: null
-        });
+       next(error);
     }
 };

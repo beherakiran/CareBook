@@ -4,7 +4,9 @@ import UserModel from "../../models/user.model.js";
 
 const saltRounds = 10;
 
-export const login = async (request, response) => {
+export const login = async (request, response,next) => {
+  try{
+
   var checkUser = await UserModel.findOne({
     email: request.body.email,
     role_type: "admin",
@@ -52,9 +54,12 @@ export const login = async (request, response) => {
   };
 
   return response.send(data);
+  }catch(error){
+    next(error)
+  }
 };
 
-export const viewProfile = async (request, response) => {
+export const viewProfile = async (request, response,next) => {
   try {
     var userData = await UserModel.findOne({
       _id: request.userId,
@@ -79,18 +84,11 @@ export const viewProfile = async (request, response) => {
 
     return response.send(data);
   } catch (error) {
-    const data = {
-      _status: false,
-      _message: "Something wrong with the server",
-      _error: error.message,
-      _data: null,
-    };
-
-    return response.send(data);
+    next(error)
   }
 };
 
-export const updateProfile = async (request, response) => {
+export const updateProfile = async (request, response,next) => {
   try {
     var userData = await UserModel.findOne({
       _id: request.userId,
@@ -135,24 +133,11 @@ export const updateProfile = async (request, response) => {
 
     return response.send(data);
   } catch (error) {
-    var errorMessages = {};
-
-    for (var key in error.errors) {
-      errorMessages[key] = error.errors[key].message;
-    }
-
-    const data = {
-      _status: false,
-      _message: "Something went wrong.",
-      _error: errorMessages,
-      _data: "",
-    };
-
-    return response.send(data);
+    next(error)
   }
 };
 
-export const changePassword = async (request, response) => {
+export const changePassword = async (request, response,next) => {
   try {
     var { current_password, new_password, confirm_password } =
       request.body || {};
@@ -231,13 +216,6 @@ export const changePassword = async (request, response) => {
 
     return response.send(data);
   } catch (error) {
-    const data = {
-      _status: false,
-      _message: "Something wrong with the server",
-      _error: error.message,
-      _data: null,
-    };
-
-    return response.send(data);
+    next(error)
   }
 };

@@ -7,17 +7,17 @@ const saltRounds = 10;
 
 //Register
 
-export const register = async (request, response) => {
+export const register = async (request, response,next) => {
   try {
-    const saveData = request.body;
-    saveData.password = await bcrypt.hash(saveData.password, saltRounds);
-    saveData.role_type = "user";
-
-    UserModel(saveData)
-      .save()
-      .then(async (result) => {
+    const saveData = {
+        ...request.body,
+    password : await bcrypt.hash(request.body.password, saltRounds),
+    role_type : "user"
+    }
+    const result = await UserModel(saveData).save()
+      
         const secretKey = process.env.secret_key;
-        var token = await jwt.sign({ userId: result._id, role_type: result.role_type,} ,secretKey,);
+        var token =  jwt.sign({ userId: result._id, role_type: result.role_type,} ,secretKey,);
 
         var userData = result.toObject();
         delete userData.password;
@@ -28,41 +28,15 @@ export const register = async (request, response) => {
           _token: token,
           _data: userData,
         };
-
         return response.status(201).send(data);
-      })
-      .catch((error) => {
-          console.log("Registration Error:", error);
-        var errorMessages = {};
-
-          for (var key in error.errors) {
-            errorMessages[key] = error.errors[key].message;
-        }
-
-        const data = {
-          _status: false,
-          _message: "Something went wrong.",
-          _error: errorMessages,
-          _data: "",
-        };
-
-        return response.status(400).send(data);
-      });
   } catch (error) {
-    const data = {
-      _status: false,
-      _message: "Something wrong with the server.",
-      _error: error.message,
-      _data: null,
-    };
-
-    return response.status(500).send(data);
+    next(error); 
   }
 };
 
 //login
 
-export const login = async (request, response) => {
+export const login = async (request, response,next) => {
 
     try {
 
@@ -79,7 +53,7 @@ export const login = async (request, response) => {
                 _data: ""
             };
 
-            return response.send(data);
+            return response.status(401).send(data);
         }
 
         var checkPassword = await bcrypt.compare(
@@ -93,7 +67,7 @@ export const login = async (request, response) => {
                 _data: ""
             };
 
-            return response.send(data);
+            return response.status(401).send(data);
         }
         const secretKey = process.env.secret_key;
         
@@ -112,23 +86,16 @@ export const login = async (request, response) => {
             _token: token,
             _data: userData
         };
-        return response.send(data);
+        return response.status(200).send(data);
 
     } catch (error) {
-        const data = {
-            _status: false,
-            _message: "Something wrong with the server.",
-            _error: error.message,
-            _data: null
-        };
-
-        return response.status(500).send(data);
+        next(error);
     }
 };
 
 //view
 
-export const viewProfile = async (request, response) => {
+export const viewProfile = async (request, response,next) => {
   try {
     const userData = await UserModel.findOne({
       _id: request.userId,
@@ -142,7 +109,7 @@ export const viewProfile = async (request, response) => {
         _data: "",
       };
 
-      return response.send(data);
+      return response.status(404).send(data);
     }
 
     const data = {
@@ -151,20 +118,13 @@ export const viewProfile = async (request, response) => {
       _data: userData,
     };
 
-    return response.send(data);
+    return response.status(200).send(data);
   } catch (error) {
-    const data = {
-      _status: false,
-      _message: "Something wrong with the server.",
-      _error: error.message,
-      _data: null,
-    };
-
-    return response.send(data);
+    next(error);
   }
 };
 
-export const updateProfile = async(request, response) => {
+export const updateProfile = async(request, response,next) => {
 
     try {
         var userData = await UserModel.findOne({ _id : request.userId, role_type : 'user' });
@@ -176,7 +136,7 @@ export const updateProfile = async(request, response) => {
                 _data : ''
             }
 
-            return response.send(data);
+            return response.status(404).send(data);
         }
 
         // Only these fields can be changed from profile
@@ -203,26 +163,13 @@ export const updateProfile = async(request, response) => {
             _data : result
         }
 
-        return response.send(data);
+        return response.status(200).send(data);
     } catch (error) {
-        var errorMessages = {};
-
-        for(var key in error.errors){
-            errorMessages[key] = error.errors[key].message
-        }
-
-        const data = {
-            _status : false,
-            _message : "Something went wrong.",
-            _error : errorMessages,
-            _data : ''
-        }
-
-        return response.send(data);
+        next(error);
     }
 }
 
-export const changePassword = async(request, response) => {
+export const changePassword = async(request, response,next) => {
 
     try {
         var { current_password, new_password, confirm_password } = request.body || {};
@@ -234,17 +181,17 @@ export const changePassword = async(request, response) => {
                 _data : ''
             }
 
-            return response.send(data);
+            return response.status(400).send(data);
         }
 
-        if(new_password != confirm_password){
+        if(new_password !== confirm_password){
             const data = {
                 _status : false,
                 _message : "New password and confirm password do not match.",
                 _data : ''
             }
 
-            return response.send(data);
+            return response.status(400).send(data);
         }
 
         var userData = await UserModel.findOne({ _id : request.userId, role_type : 'user' });
@@ -256,7 +203,7 @@ export const changePassword = async(request, response) => {
                 _data : ''
             }
 
-            return response.send(data);
+            return response.status(404).send(data);
         }
 
         var checkPassword = await bcrypt.compare(current_password, userData.password);
@@ -268,17 +215,17 @@ export const changePassword = async(request, response) => {
                 _data : ''
             }
 
-            return response.send(data);
+            return response.status(401).send(data);
         }
 
-        if(current_password == new_password){
+        if(current_password === new_password){
             const data = {
                 _status : false,
                 _message : "New password must be different from current password.",
                 _data : ''
             }
 
-            return response.send(data);
+            return response.status(400).send(data);
         }
 
         userData.password = await bcrypt.hash(new_password, saltRounds);
@@ -292,16 +239,9 @@ export const changePassword = async(request, response) => {
             _data : ''
         }
 
-        return response.send(data);
+        return response.status(200).send(data);
     } catch (error) {
-        const data = {
-            _status : false,
-            _message : 'Something wrong with the server',
-            _error : error.message,
-            _data : null
-        }
-
-        return response.send(data);
+       next(error);
     }
 }
 

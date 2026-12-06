@@ -3,7 +3,7 @@ import slotModel from "../../models/slot.model.js";
 import mongoose from "mongoose"
 
 
-export const view = async (request, response) => {
+export const view = async (request, response,next) => {
   try {
     const page = request.body.page || 1;
     const limit = request.body.limit || 10;
@@ -71,17 +71,12 @@ export const view = async (request, response) => {
       },
     });
   } catch (error) {
-    console.log(error);
-
-    return response.status(500).send({
-      _status: false,
-      _message: "Something went wrong.",
-      _data: null,
-    });
+    next(error);
+    
   }
 };
 
-export const updateStatus = async (request, response) => {
+export const updateStatus = async (request, response ,next) => {
   try {
     const { id } = request.params;
     const { appointment_status } = request.body;
@@ -130,12 +125,15 @@ export const updateStatus = async (request, response) => {
     });
 
   } catch (error) {
-    console.log(error);
-
-    return response.status(500).send({
-      _status: false,
-      _message: "Something went wrong.",
-      _data: null,
-    });
+    next(error);
   }
 };
+
+
+
+
+
+
+
+
+

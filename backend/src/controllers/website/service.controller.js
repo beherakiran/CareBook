@@ -1,7 +1,8 @@
 import ServiceModel from "../../models/service.model.js";
 
-export const view = (request, response) => {
-  ServiceModel.find({
+export const view = async (request, response ,next) => {
+  try{
+ const result = await ServiceModel.find({
     status: true,
     deleted_at: null,
   })
@@ -10,7 +11,7 @@ export const view = (request, response) => {
       service_name: "asc",
       _id: "desc",
     })
-    .then((result) => {
+    
       if (result.length !== 0) {
         const data = {
           _status: true,
@@ -25,23 +26,15 @@ export const view = (request, response) => {
           _message: "No record found",
           _data: [],
         };
-
         return response.status(404).send(data);
       }
-    })
-    .catch(() => {
-      const data = {
-        _status: false,
-        _message: "Something went wrong",
-        _data: [],
-      };
-
-      return response.status(500).send(data);
-    });
-};
+} catch(error) {
+      next(error);
+    }
+  }
 
 
-export const details = async (request, response) => {
+export const details = async (request, response,next) => {
   try {
     const result = await ServiceModel.findOne({
       _id: request.params.id,
@@ -67,14 +60,6 @@ export const details = async (request, response) => {
       return response.send(data);
     }
   } catch (error) {
-    console.log(error);
-
-    const data = {
-      _status: false,
-      _message: "Something went wrong.",
-      _data: null,
-    };
-
-    return response.send(data);
+    next(error);
   }
 };

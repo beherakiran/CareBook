@@ -8,6 +8,11 @@ const errorHandler = (error, request, response, next) => {
 
   if (error.name === "CastError") {
     statusCode = 400;
+     message = "Invalid ID.";
+  }
+   if (error.code === 11000) {
+    statusCode = 409;
+    message = "Record already exists.";
   }
 
   return response.status(statusCode).send({

@@ -22,12 +22,11 @@ const auth = (request, response, next) => {
 
     next();
   } catch (error) {
-     console.log("JWT Error:", error.message);
+     console.error("JWT Error:", error.message);
     return response.status(401).send({
       _status: false,
-      _message: "Invalid token.",
-       _error: error.message,
-      _data: "",
+      _message: "Invalid token.",   
+      _data:null,
     });
   }
 };

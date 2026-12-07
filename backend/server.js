@@ -1,5 +1,4 @@
 import express from "express";
-import bodyParser from "body-parser";
 import cors from "cors"
 import dotenv from "dotenv";
 
@@ -10,7 +9,7 @@ const PORT = process.env.PORT ;
 
 server.use(express.json());
 server.use(express.urlencoded({ extended: true }));
-server.use(bodyParser.json()) 
+ 
 
 server.use(cors({
   origin:process.env.FRONTEND_URL,

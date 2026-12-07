@@ -6,7 +6,13 @@ const saltRounds = 10;
 
 export const login = async (request, response,next) => {
   try{
-
+  if (!request.body.email || !request.body.password) {
+  return response.status(400).send({
+    _status: false,
+    _message: "Email and password are required.",
+    _data: null
+  });
+}
   var checkUser = await UserModel.findOne({
     email: request.body.email,
     role_type: "admin",

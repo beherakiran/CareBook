@@ -4,98 +4,116 @@ import UserModel from "../../models/user.model.js";
 
 const saltRounds = 10;
 
-
 //Register
 
-export const register = async (request, response,next) => {
+export const register = async (request, response, next) => {
   try {
-    const saveData = {
-        ...request.body,
-    password : await bcrypt.hash(request.body.password, saltRounds),
-    role_type : "user"
+    const body = request.body || {};
+    const { password } = body;
+
+    if (!password) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Password is required.",
+        _data: null,
+      });
     }
-    const result = await UserModel(saveData).save()
-      
-        const secretKey = process.env.secret_key;
-        var token =  jwt.sign({ userId: result._id, role_type: result.role_type,} ,secretKey,);
+    const saveData = {
+      ...body,
+      password: await bcrypt.hash(password, saltRounds),
+      role_type: "user",
+    };
+    const result = await UserModel(saveData).save();
 
-        var userData = result.toObject();
-        delete userData.password;
+    const secretKey = process.env.secret_key;
+    var token = jwt.sign(
+      { userId: result._id, role_type: result.role_type },
+      secretKey,
+    );
 
-        const data = {
-          _status: true,
-          _message: "Account registered successfully.",
-          _token: token,
-          _data: userData,
-        };
-        return response.status(201).send(data);
+    var userData = result.toObject();
+    delete userData.password;
+
+    const data = {
+      _status: true,
+      _message: "Account registered successfully.",
+      _token: token,
+      _data: userData,
+    };
+    return response.status(201).send(data);
   } catch (error) {
-    next(error); 
+    next(error);
   }
 };
 
 //login
 
-export const login = async (request, response,next) => {
+export const login = async (request, response, next) => {
+  try {
+    const { email, password } = request.body || {};
 
-    try {
-
-        var checkUser = await UserModel.findOne({
-            email: request.body.email,
-            role_type: "user",
-            status: true
-        });
-
-        if (!checkUser) {
-            const data = {
-                _status: false,
-                _message: "Account does not exist.",
-                _data: ""
-            };
-
-            return response.status(401).send(data);
-        }
-
-        var checkPassword = await bcrypt.compare(
-            request.body.password,
-            checkUser.password
-        );
-        if (!checkPassword) {
-            const data = {
-                _status: false,
-                _message: "Password is incorrect.",
-                _data: ""
-            };
-
-            return response.status(401).send(data);
-        }
-        const secretKey = process.env.secret_key;
-        
-        var token = await jwt.sign(
-            {
-                userId: checkUser._id,
-                role_type: checkUser.role_type
-            },
-            secretKey
-        );
-        var userData = checkUser.toObject();
-        delete userData.password;
-        const data = {
-            _status: true,
-            _message: "User login successfully.",
-            _token: token,
-            _data: userData
-        };
-        return response.status(200).send(data);
-
-    } catch (error) {
-        next(error);
+    if (!email || !password) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Email and password are required.",
+        _data: null,
+      });
     }
+    var checkUser = await UserModel.findOne({
+      email: request.body.email,
+      role_type: "user",
+      status: true,
+    });
+
+    if (!checkUser) {
+      const data = {
+        _status: false,
+        _message: "Account does not exist.",
+        _data: "",
+      };
+
+      return response.status(401).send(data);
+    }
+
+    var checkPassword = await bcrypt.compare(
+      request.body.password,
+      checkUser.password,
+    );
+    if (!checkPassword) {
+      const data = {
+        _status: false,
+        _message: "Password is incorrect.",
+        _data: "",
+      };
+
+      return response.status(401).send(data);
+    }
+    const secretKey = process.env.secret_key;
+
+    var token = await jwt.sign(
+      {
+        userId: checkUser._id,
+        role_type: checkUser.role_type,
+      },
+      secretKey,
+    );
+    var userData = checkUser.toObject();
+    delete userData.password;
+    const data = {
+      _status: true,
+      _message: "User login successfully.",
+      _token: token,
+      _data: userData,
+    };
+    return response.status(200).send(data);
+  } catch (error) {
+    next(error);
+  }
 };
 
 //view
 
-export const viewProfile = async (request, response,next) => {
+export const viewProfile = async (request, response, next) => {
   try {
     const userData = await UserModel.findOne({
       _id: request.userId,
@@ -124,124 +142,134 @@ export const viewProfile = async (request, response,next) => {
   }
 };
 
-export const updateProfile = async(request, response,next) => {
+export const updateProfile = async (request, response, next) => {
+  try {
+    var userData = await UserModel.findOne({
+      _id: request.userId,
+      role_type: "user",
+    });
 
-    try {
-        var userData = await UserModel.findOne({ _id : request.userId, role_type : 'user' });
+    if (!userData) {
+      const data = {
+        _status: false,
+        _message: "Account doesn't exist.",
+        _data: "",
+      };
 
-        if(!userData){
-            const data = {
-                _status : false,
-                _message : "Account doesn't exist.",
-                _data : ''
-            }
-
-            return response.status(404).send(data);
-        }
-
-        // Only these fields can be changed from profile
-        var body = request.body || {};
-
-        ['name', 'email', 'mobile_number', 'address', 'age', 'gender'].forEach((key) => {
-            if(body[key] !== undefined){
-                // Empty field is saved as null (enum / min / max validators allow null but not '')
-                userData[key] = body[key] === '' ? null : body[key];
-            }
-        });
-
-        userData.updated_at = Date.now();
-
-        // validateModifiedOnly : otherwise the unique email validator finds this same user and fails
-        await userData.save({ validateModifiedOnly : true });
-
-        var result = userData.toObject();
-        delete result.password;
-
-        const data = {
-            _status : true,
-            _message : "Profile updated succussfully.",
-            _data : result
-        }
-
-        return response.status(200).send(data);
-    } catch (error) {
-        next(error);
+      return response.status(404).send(data);
     }
-}
 
-export const changePassword = async(request, response,next) => {
+    // Only these fields can be changed from profile
+    var body = request.body || {};
 
-    try {
-        var { current_password, new_password, confirm_password } = request.body || {};
-
-        if(!current_password || !new_password || !confirm_password){
-            const data = {
-                _status : false,
-                _message : "Current password, new password and confirm password are required.",
-                _data : ''
-            }
-
-            return response.status(400).send(data);
+    ["name", "email", "mobile_number", "address", "age", "gender"].forEach(
+      (key) => {
+        if (body[key] !== undefined) {
+          // Empty field is saved as null (enum / min / max validators allow null but not '')
+          userData[key] = body[key] === "" ? null : body[key];
         }
+      },
+    );
 
-        if(new_password !== confirm_password){
-            const data = {
-                _status : false,
-                _message : "New password and confirm password do not match.",
-                _data : ''
-            }
+    userData.updated_at = Date.now();
 
-            return response.status(400).send(data);
-        }
+    // validateModifiedOnly : otherwise the unique email validator finds this same user and fails
+    await userData.save({ validateModifiedOnly: true });
 
-        var userData = await UserModel.findOne({ _id : request.userId, role_type : 'user' });
+    var result = userData.toObject();
+    delete result.password;
 
-        if(!userData){
-            const data = {
-                _status : false,
-                _message : "Account doesn't exist.",
-                _data : ''
-            }
+    const data = {
+      _status: true,
+      _message: "Profile updated succussfully.",
+      _data: result,
+    };
 
-            return response.status(404).send(data);
-        }
+    return response.status(200).send(data);
+  } catch (error) {
+    next(error);
+  }
+};
 
-        var checkPassword = await bcrypt.compare(current_password, userData.password);
+export const changePassword = async (request, response, next) => {
+  try {
+    var { current_password, new_password, confirm_password } =
+      request.body || {};
 
-        if(!checkPassword){
-            const data = {
-                _status : false,
-                _message : "Current password is incorrect.",
-                _data : ''
-            }
+    if (!current_password || !new_password || !confirm_password) {
+      const data = {
+        _status: false,
+        _message:
+          "Current password, new password and confirm password are required.",
+        _data: "",
+      };
 
-            return response.status(401).send(data);
-        }
-
-        if(current_password === new_password){
-            const data = {
-                _status : false,
-                _message : "New password must be different from current password.",
-                _data : ''
-            }
-
-            return response.status(400).send(data);
-        }
-
-        userData.password = await bcrypt.hash(new_password, saltRounds);
-        userData.updated_at = Date.now();
-
-        await userData.save({ validateModifiedOnly : true });
-
-        const data = {
-            _status : true,
-            _message : "Password changed succussfully.",
-            _data : ''
-        }
-
-        return response.status(200).send(data);
-    } catch (error) {
-       next(error);
+      return response.status(400).send(data);
     }
-}
 
+    if (new_password !== confirm_password) {
+      const data = {
+        _status: false,
+        _message: "New password and confirm password do not match.",
+        _data: "",
+      };
+
+      return response.status(400).send(data);
+    }
+
+    var userData = await UserModel.findOne({
+      _id: request.userId,
+      role_type: "user",
+    });
+
+    if (!userData) {
+      const data = {
+        _status: false,
+        _message: "Account doesn't exist.",
+        _data: "",
+      };
+
+      return response.status(404).send(data);
+    }
+
+    var checkPassword = await bcrypt.compare(
+      current_password,
+      userData.password,
+    );
+
+    if (!checkPassword) {
+      const data = {
+        _status: false,
+        _message: "Current password is incorrect.",
+        _data: "",
+      };
+
+      return response.status(401).send(data);
+    }
+
+    if (current_password === new_password) {
+      const data = {
+        _status: false,
+        _message: "New password must be different from current password.",
+        _data: "",
+      };
+
+      return response.status(400).send(data);
+    }
+
+    userData.password = await bcrypt.hash(new_password, saltRounds);
+    userData.updated_at = Date.now();
+
+    await userData.save({ validateModifiedOnly: true });
+
+    const data = {
+      _status: true,
+      _message: "Password changed succussfully.",
+      _data: "",
+    };
+
+    return response.status(200).send(data);
+  } catch (error) {
+    next(error);
+  }
+};

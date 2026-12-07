@@ -1,8 +1,8 @@
 import express from "express";
 import bodyParser from "body-parser";
 import cors from "cors"
-
 import dotenv from "dotenv";
+
 dotenv.config();
 
 const server = express();
@@ -10,9 +10,13 @@ const PORT = process.env.PORT ;
 
 server.use(express.json());
 server.use(express.urlencoded({ extended: true }));
+server.use(bodyParser.json()) 
 
-server.use(bodyParser.json());
-server.use(cors());
+server.use(cors({
+  origin:process.env.FRONTEND_URL,
+  methods:["GET","POST","PUT","PATCH","DELETE"],
+  allowedHeaders:["Content-Type","Authorization"],
+}))
 
 import connectDb from "./src/config/db.js";
 

@@ -1,9 +1,11 @@
-
+import ServiceContent from "@/components/home/ServiceContent";
+import HeroSection from "../components/home/HeroSection";
 
 function Home() {
   return (
     <div className="min-h-screen">
-      <h1>Welcome to CareBook</h1>
+      <HeroSection />
+      <ServiceContent/>
     </div>
   );
 }

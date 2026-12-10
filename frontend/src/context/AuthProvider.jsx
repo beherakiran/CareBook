@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AuthContext } from "./AuthContext.jsx";
-import { loginUser } from "@/services/authApi.js";
+import  AuthContext  from "./AuthContext.jsx";
+import { loginUser,registerUser } from "@/services/authApi.js";
 
 function AuthProvider({ children }) {
   const [token, setToken] = useState(
@@ -11,17 +11,28 @@ function AuthProvider({ children }) {
     const savedUser = localStorage.getItem("user");
     return savedUser ? JSON.parse(savedUser) : null;
   });
-
-  const logIn = async (loginData) => {
-    const response = await loginUser(loginData);
-    if (response._status) {
+ const saveAuthData = (response) => {
+    if (response._status && response._token) {
       localStorage.setItem("token", response._token);
       localStorage.setItem("user", JSON.stringify(response._data));
 
       setToken(response._token);
       setUser(response._data);
     }
+
     return response;
+  };
+ 
+const register = async (registerData) => {
+  const response = await registerUser(registerData);
+
+  return saveAuthData(response);
+};
+
+
+  const logIn = async (loginData) => {
+    const response = await loginUser(loginData);
+    return saveAuthData(response);
   };
   
   const logOut = () => {
@@ -32,7 +43,7 @@ function AuthProvider({ children }) {
   };
   return (
     <AuthContext.Provider
-      value={{ token, user, logIn, logOut, isAuthenticated: !!token }}
+      value={{ token, user, register, logIn, logOut, isAuthenticated: !!token }}
     >
       {children}
     </AuthContext.Provider>

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, CalendarDays, CheckCircle2 } from "lucide-react";
-import heroImage from "../../assets/images/hero_image.png";
+import heroImage from "../../assets/images/hero_bgImg.webp";
 
 function HeroSection() {
   return (
@@ -16,7 +16,7 @@ function HeroSection() {
         }}
       />
 
-      <div className="absolute inset-0 bg-linear-to-r from-white via-white/85 via-45% to-white/10" />
+      <div className="absolute inset-0 bg-linear-to-r from-white via-white/70 via-45% to-white/10" />
 
       <div className="relative z-10 mx-auto w-full max-w-7xl px-5 py-20 lg:px-8">
         <div className="max-w-xl">

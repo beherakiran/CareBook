@@ -5,6 +5,8 @@ import Home from "./pages/Home";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import ProtectedRoute from "./components/common/ProtectedRoute";
+import Services from "./pages/Services";
+import ServiceDetails from "./pages/ServiceDetails";
 
 
 
@@ -16,7 +18,9 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
-          
+          <Route path="/services" element={<Services/>} />
+          <Route path="/services/:id" element={<ServiceDetails/>} />
+
           <Route element={<ProtectedRoute />}>
 
           </Route>

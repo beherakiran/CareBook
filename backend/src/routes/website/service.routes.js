@@ -6,8 +6,8 @@ import auth from "../../middleware/auth.middleware.js";
 const route = express.Router();
 
 export default (server) => {
-  route.post("/view", auth, view);
-  route.post("/details/:id",auth,details)
+  route.post("/view", view);
+  route.post("/details/:id",details)
 
   server.use("/api/website/user/service", route);
 };

@@ -54,10 +54,10 @@ function ServiceContent({ services = [] }) {
                 </div>
 
                 <Link
-                  to={`/services`}
+                  to={`/services/${service._id}`}
                   className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#007C86] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#00656D]"
                 >
-                  Book Appointment
+                  View Details
                   <ArrowRight size={16} />
                 </Link>
               </div>

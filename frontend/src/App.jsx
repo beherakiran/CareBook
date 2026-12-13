@@ -7,7 +7,8 @@ import Login from "./pages/Login";
 import ProtectedRoute from "./components/common/ProtectedRoute";
 import Services from "./pages/Services";
 import ServiceDetails from "./pages/ServiceDetails";
-
+import AppointmentBooking from "./pages/AppointmentBooking";
+import MyAppointments from "./pages/MyAppointments";
 
 
 function App() {
@@ -22,7 +23,8 @@ function App() {
           <Route path="/services/:id" element={<ServiceDetails/>} />
 
           <Route element={<ProtectedRoute />}>
-
+              <Route path="/book-appointment" element={<AppointmentBooking/>}/>
+              <Route path="/my-appointments"element={<MyAppointments />}/>
           </Route>
         </Route>
      </Routes>

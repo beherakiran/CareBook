@@ -2,19 +2,31 @@ import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { Menu, X, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import useAuth from "@/context/useAuth";
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const {isAuthenticated,logOut} = useAuth();
 
   const navLinks = [
     { name: "Home", path: "/" },
     { name: "Services", path: "/services" },
+       ...(isAuthenticated
+      ? [
+          { name: "Book Appointment", path: "/book-appointment" },
+          { name: "My Appointments", path: "/my-appointments" },
+        ]
+      : []),
     { name: "About Us", path: "/about" },
     { name: "Contact", path: "/contact" },
   ];
 
   const closeMenu = () => setIsMenuOpen(false);
 
+   const handleLogout = () => {
+    logOut();
+    closeMenu();
+  };
   return (
     <header className="sticky top-0 z-50 w-full border-b border-gray-100 bg-white/95 backdrop-blur-md">
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
@@ -46,6 +58,14 @@ const Navbar = () => {
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
+           {isAuthenticated ? (
+            <Button
+              onClick={handleLogout}
+              className="bg-[#007C86] hover:bg-[#00656D]"
+            >
+              Logout
+            </Button>
+           ) : (<>
           <Link
             to="/login"
             className="rounded-lg px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100"
@@ -59,6 +79,8 @@ const Navbar = () => {
           >
             Get Started
           </Link>
+          </>
+           )}
         </div>
 
         <Button
@@ -97,6 +119,12 @@ const Navbar = () => {
             ))}
 
             <div className="flex flex-col gap-3 border-t border-gray-100 pt-4">
+               {isAuthenticated ? (
+                <Button onClick={handleLogout} className="bg-[#007C86]">
+                  Logout
+                </Button>
+              ) : (
+                <>
               <Link
                 to="/login"
                 onClick={closeMenu}
@@ -112,6 +140,8 @@ const Navbar = () => {
               >
                 Get Started
               </Link>
+              </>
+              )}
             </div>
           </div>
         </div>

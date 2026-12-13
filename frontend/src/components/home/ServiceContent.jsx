@@ -3,21 +3,23 @@ import { Link } from "react-router-dom";
 
 function ServiceContent({ services = [] }) {
   return (
-    <section className="bg-white px-5 py-20 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-12 text-center">
-          <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#007C86]">
-            Our Services
+    
+      <section className="mx-auto max-w-7xl py-10">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-[#00858B]">
+            Explore CareBook
           </p>
-
-          <h2 className="text-3xl font-bold text-gray-900 sm:text-4xl">
-            Healthcare services for you
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Available healthcare services
           </h2>
-
-          <p className="mx-auto mt-4 max-w-2xl text-gray-600">
-            Explore our healthcare services and find the right consultation for
-            your needs.
+           <p className="mt-2 text-sm text-slate-500">
+            Find the right consultation for your health needs.
           </p>
+          </div>
+           <span className="hidden rounded-full bg-[#E8F6F5] px-4 py-2 text-sm font-medium text-[#007C86] sm:block">
+          {services.length} Services
+           </span>
         </div>
         {services.length === 0 ? (
           <p className="py-10 text-center text-gray-500">
@@ -26,55 +28,57 @@ function ServiceContent({ services = [] }) {
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((service) => (
-              <div
+              <article
                 key={service._id}
-                className="rounded-xl border border-gray-200 bg-white p-6 transition hover:-translate-y-1 hover:border-[#007C86] hover:shadow-lg"
+                className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#A5DAD7] hover:shadow-xl"
               >
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-lg bg-[#E6F4F3] text-[#007C86]">
+                <div className="mb-6 flex  items-center justify-between ">
+                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E8F6F5] text-[#00858B] transition-colors group-hover:bg-[#00858B] group-hover:text-white">
                   <Stethoscope size={25} />
+                  </div>
+                 <span className="rounded-full bg-slate-50 px-3 py-1 text-xs font-medium text-slate-500">
+                     Healthcare
+                 </span>
                 </div>
 
-                <h3 className="text-xl font-semibold text-gray-900">
+                <h3 className="text-lg font-bold text-gray-900">
                   {service.service_name}
                 </h3>
 
                 <p className="mt-2 min-h-12 text-sm leading-6 text-gray-600">
                   {service.description}
                 </p>
-
-                <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-4">
-                  <span className="text-lg font-bold text-[#007C86]">
+              <div className="my-6 border-t border-slate-100" />
+                <div className="mb-5 flex items-center justify-between">
+                  <div>
+                   <p className="text-xs text-slate-400">Consultation fee</p>
+                  <p className="mt-1 text-xl font-bold text-[#00858B]">
                     ₹{service.price}
-                  </span>
+                  </p>
+                  </div>
 
-                  <span className="flex items-center gap-1 text-sm text-gray-500">
-                    <Clock size={16} />
+                  <div className="flex items-center gap-2 rounded-lg text-sm  bg-slate-50 px-3 py-2 text-slate-600">
+                    <Clock size={16} className="text-[#00858B]" />
                     {service.duration} min
-                  </span>
+                  </div>
                 </div>
 
                 <Link
                   to={`/services/${service._id}`}
-                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#007C86] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#00656D]"
+                  className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-[#00858B] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#006D73]"
                 >
                   View Details
-                  <ArrowRight size={16} />
+                  <ArrowRight size={17} 
+                    className="transition-transform group-hover:translate-x-1"
+                  />
                 </Link>
-              </div>
+              </article>
             ))}
           </div>
         )}
-        <div className="mt-10 text-center">
-          <Link
-            to="/services"
-            className="inline-flex items-center gap-2 font-semibold text-[#007C86] hover:underline"
-          >
-            View All Services
-            <ArrowRight size={17} />
-          </Link>
-        </div>
-      </div>
-    </section>
+       
+      </section>
+  
   );
 }
 

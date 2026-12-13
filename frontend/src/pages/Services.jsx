@@ -62,7 +62,7 @@ function Services() {
             </p>
           </div>
         ) : (
-          <ServiceContent services={services} />
+          <ServiceContent services={services}  />
         )}
       </section>
     </main>

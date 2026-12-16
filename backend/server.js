@@ -10,9 +10,12 @@ const PORT = process.env.PORT ;
 server.use(express.json());
 server.use(express.urlencoded({ extended: true }));
  
+const allowedOrigins = process.env.FRONTEND_URL.split(",").map(
+  (origin) => origin.trim()
+);
 
 server.use(cors({
-  origin:process.env.FRONTEND_URL,
+  origin:allowedOrigins,
   methods:["GET","POST","PUT","PATCH","DELETE"],
   allowedHeaders:["Content-Type","Authorization"],
 }))

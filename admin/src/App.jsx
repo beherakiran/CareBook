@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from "react-router-dom"
 import AdminAuthProvider from "./context/AdminAuthProvider"
 import AdminLogin from "./pages/AdminLogin";
 import Dashboard from "./pages/Dashboard";
+import AdminProtectedRoute from "./components/AdminProtectedRoute";
+import AdminLayout from "./layouts/AdminLayout";
 
 
 function App() {
@@ -10,7 +12,12 @@ function App() {
         <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<AdminLogin/>}/>
-        <Route path="/dashboard" element={<Dashboard/>} />
+       
+        <Route element={<AdminProtectedRoute />}>
+         <Route element={<AdminLayout />}>
+         <Route path="/dashboard" element={<Dashboard/>} />
+         </Route>
+        </Route>
         </Routes>
     </AdminAuthProvider>
   )

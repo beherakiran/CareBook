@@ -4,6 +4,8 @@ import AdminLogin from "./pages/AdminLogin";
 import Dashboard from "./pages/Dashboard";
 import AdminProtectedRoute from "./components/AdminProtectedRoute";
 import AdminLayout from "./layouts/AdminLayout";
+import Services from "./pages/Services";
+import ServiceForm from "./pages/serviceForm";
 
 
 function App() {
@@ -16,6 +18,9 @@ function App() {
         <Route element={<AdminProtectedRoute />}>
          <Route element={<AdminLayout />}>
          <Route path="/dashboard" element={<Dashboard/>} />
+         <Route path="/services" element={<Services />} />
+         <Route path="/services/add" element={<ServiceForm />} />
+         <Route path="/services/edit/:id" element={<ServiceForm />} />
          </Route>
         </Route>
         </Routes>

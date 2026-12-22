@@ -52,7 +52,10 @@ export const view = async (request, response,next) => {
   };
 
   if (request.body && request.body.service_name) {
-    condition.service_name = request.body.service_name;
+    condition.service_name = {
+      $regex: request.body.service_name,
+       $options: "i",               
+    };
   }
 
   var totalRecords = await ServiceModel.countDocuments(condition);

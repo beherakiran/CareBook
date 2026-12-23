@@ -6,8 +6,8 @@ const route = express.Router();
 
 export default (server) => {
   route.post("/create",auth,adminAuth,create);
-  route.post("/view",auth,adminAuth,view)
-  route.post("/details/:id",auth,adminAuth,details)
+  route.get("/view",auth,adminAuth,view)
+  route.get("/details/:id",auth,adminAuth,details)
   route.put("/update/:id",auth,adminAuth,update)
   route.delete("/delete/:id",auth,adminAuth,deleteSlot)
 

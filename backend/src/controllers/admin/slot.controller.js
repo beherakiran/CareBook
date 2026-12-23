@@ -33,8 +33,8 @@ export const create = async (request, response,next) => {
 
 export const view = async (request, response,next) => {
     try {
-        const page = Number(request.body.page) || 1;
-        const limit = Number(request.body.limit) || 10;
+        const page = Number(request.query.page) || 1;
+        const limit = Number(request.query.limit) || 10;
 
         const skip = (page - 1) * limit;
 

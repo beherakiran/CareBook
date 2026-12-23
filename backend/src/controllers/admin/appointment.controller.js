@@ -5,17 +5,17 @@ import mongoose from "mongoose"
 
 export const view = async (request, response,next) => {
   try {
-    const page = request.body.page || 1;
-    const limit = request.body.limit || 10;
+    const page = Number(request.query.page)|| 1;
+    const limit = Number(request.query.limit)|| 10;
     const skip = (page - 1) * limit;
     const condition = {};
 
-    if (request.body.appointment_status) {
-      condition.appointment_status = request.body.appointment_status;
+    if (request.query.appointment_status) {
+      condition.appointment_status = request.query.appointment_status;
     }
 
-    if (request.body.date) {
-      const selectedDate = new Date(request.body.date);
+    if (request.query.date) {
+      const selectedDate = new Date(request.query.date);
 
       const startDate = new Date(selectedDate);
       startDate.setUTCHours(0, 0, 0, 0);

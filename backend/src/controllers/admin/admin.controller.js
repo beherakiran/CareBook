@@ -45,8 +45,10 @@ export const login = async (request, response,next) => {
   }
 
   const secretKey = process.env.secret_key;
-  var token = await jwt.sign(
-    { userId: checkUser._id, role_type: checkUser.role_type },
+  var token = jwt.sign(
+    { userId: checkUser._id, 
+      role_type: checkUser.role_type 
+    },
     secretKey,
   );
   const result = checkUser.toObject();

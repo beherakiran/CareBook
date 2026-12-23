@@ -10,9 +10,12 @@ const PORT = process.env.PORT ;
 server.use(express.json());
 server.use(express.urlencoded({ extended: true }));
  
+const allowedOrigins = process.env.FRONTEND_URL.split(",").map(
+  (origin) => origin.trim()
+);
 
 server.use(cors({
-  origin:process.env.FRONTEND_URL,
+  origin:allowedOrigins,
   methods:["GET","POST","PUT","PATCH","DELETE"],
   allowedHeaders:["Content-Type","Authorization"],
 }))
@@ -28,6 +31,8 @@ import userSlotRoutes from "./src/routes/website/slot.routes.js"
 import adminAppointmentRoutes from "./src/routes/admin/appointment.routes.js"
 import userAppontmentRoutes from "./src/routes/website/appointment.routes.js"
 import errorHandler from "./src/middleware/error.middleware.js";
+import dashboardRoutes from "./src/routes/admin/dashboard.routes.js";
+
 await connectDb();
 
 server.get("/",(req,res)=>{
@@ -39,6 +44,7 @@ adminRoutes(server)
 adminServiceRoutes(server)
 adminSlotRoutes(server)
 adminAppointmentRoutes(server)
+dashboardRoutes(server);
 
 //website
 userRoutes(server)

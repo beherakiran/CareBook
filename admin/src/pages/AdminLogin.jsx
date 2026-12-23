@@ -22,6 +22,7 @@ function AdminLogin() {
       ...prev,
       [name]: value,
     }));
+    setError("");
   };
 
   const handleSubmit = async (event) => {

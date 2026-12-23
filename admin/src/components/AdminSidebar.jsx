@@ -4,8 +4,7 @@ import {
   Stethoscope,
   CalendarDays,
   ClipboardList,
-  Users,
-  Settings,
+  HeartHandshake,
 } from "lucide-react";
 
 function AdminSidebar() {
@@ -18,7 +17,7 @@ function AdminSidebar() {
     {
       name: "Services",
       path: "/services",
-      icon: Stethoscope,
+      icon: HeartHandshake,
     },
     {
       name: "Time Slots",
@@ -30,21 +29,14 @@ function AdminSidebar() {
       path: "/appointments",
       icon: ClipboardList,
     },
-    {
-      name: "Patients",
-      path: "/patients",
-      icon: Users,
-    },
-    {
-      name: "Settings",
-      path: "/settings",
-      icon: Settings,
-    },
   ];
 
   return (
     <aside className="w-64 min-h-screen bg-white border-r border-slate-200 p-5">
-      <h2 className="text-2xl font-bold text-teal-700 mb-8">CareBook</h2>
+      <h2 className="text-2xl font-bold text-teal-700 mb-8 flex items-center gap-2">
+       <Stethoscope size={24} strokeWidth={2.2} />
+        CareBook
+       </h2>
 
       <nav className="space-y-2">
         {menuItems.map((item) => {

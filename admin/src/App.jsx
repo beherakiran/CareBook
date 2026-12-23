@@ -8,6 +8,7 @@ import Services from "./pages/Services";
 import ServiceForm from "./pages/serviceForm";
 import Slots from "./pages/Slots";
 import SlotForm from "./pages/SlotForm";
+import Appointments from "./pages/Appointments";
 
 
 function App() {
@@ -26,6 +27,7 @@ function App() {
          <Route path="/slots" element={<Slots />} />
          <Route path="/slots/add" element={<SlotForm />} />
          <Route path="/slots/edit/:id" element={<SlotForm />} />
+         <Route path="/appointments" element={<Appointments />} />
          </Route>
         </Route>
         </Routes>

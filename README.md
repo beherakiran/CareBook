@@ -51,12 +51,13 @@ The Contact page is a demo. It does not send messages, and its contact details a
 ![Services Page](screenshots/services.png)
 
 ![Appointment Booking](screenshots/booking.png)
+![user Appointment](screenshots/myappointments.png)
 
 ### Admin Panel
 
 ![Admin Dashboard](screenshots/admin-dashboard.png)
 
-![Service Management](screenshots/admin-services.png)
+![Service Management](screenshots/adminservices.png)
 
 ![Appointment Management](screenshots/admin-appointments.png)
 

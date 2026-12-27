@@ -67,23 +67,23 @@ function Register() {
   };
 
   return (
-    <section className="min-h-screen bg-[#F0F8FA] px-4 py-8">
+    <section className="page-band min-h-screen px-4 py-14">
       <div className="mx-auto max-w-2xl">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-[#007C86] text-white">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-white text-[#007C86]">
             <Stethoscope size={28} />
           </div>
 
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Create your account
           </h1>
 
-          <p className="mt-2 text-sm text-gray-600">
+          <p className="mt-2 text-teal-50">
             Join CareBook and make healthcare appointments simpler.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-9">
+        <div className="rounded-2xl bg-white p-6 shadow-lg sm:p-9">
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
@@ -228,7 +228,7 @@ function Register() {
             <Button
               type="submit"
               disabled={loading}
-              className="h-12 w-full bg-[#007C86] text-base font-semibold text-white hover:bg-[#00656D]"
+              className="h-12 w-full rounded-xl bg-[#007C86] text-base font-semibold text-white hover:bg-[#00656D]"
             >
               {loading ? "Creating Account..." : "Create Account"}
             </Button>

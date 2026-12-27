@@ -9,7 +9,8 @@ import Services from "./pages/Services";
 import ServiceDetails from "./pages/ServiceDetails";
 import AppointmentBooking from "./pages/AppointmentBooking";
 import MyAppointments from "./pages/MyAppointments";
-
+import About from "./pages/AboutUs";
+import Contact from "./pages/ContactUs";
 
 function App() {
   return (
@@ -21,6 +22,8 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/services" element={<Services/>} />
           <Route path="/services/:id" element={<ServiceDetails/>} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
 
           <Route element={<ProtectedRoute />}>
               <Route path="/book-appointment" element={<AppointmentBooking/>}/>

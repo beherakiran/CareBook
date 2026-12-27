@@ -40,15 +40,17 @@ const Navbar = () => {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-8 md:flex">
+        <div className="hidden items-center gap-7 lg:flex">
           {navLinks.map((link) => (
             <NavLink
               key={link.name}
               to={link.path}
               end={link.path === "/"}
               className={({ isActive }) =>
-                `text-sm font-medium transition-colors hover:text-[#007C86] ${
-                  isActive ? "text-[#007C86]" : "text-gray-600"
+                `border-b-2 py-1 text-sm font-medium transition-colors hover:text-[#007C86] ${
+                  isActive
+                    ? "border-[#007C86] text-[#007C86]"
+                    : "border-transparent text-slate-600"
                 }`
               }
             >
@@ -57,7 +59,7 @@ const Navbar = () => {
           ))}
         </div>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-3 lg:flex">
            {isAuthenticated ? (
             <Button
               onClick={handleLogout}
@@ -88,7 +90,7 @@ const Navbar = () => {
           variant="ghost"
           size="icon"
           onClick={() => setIsMenuOpen(!isMenuOpen)}
-          className="text-gray-700 hover:bg-gray-100 md:hidden"
+          className="text-gray-700 hover:bg-gray-100 lg:hidden"
           aria-label={isMenuOpen ? "Close menu" : "Open menu"}
           aria-expanded={isMenuOpen}
           aria-controls="mobile-navigation"
@@ -100,7 +102,7 @@ const Navbar = () => {
       {isMenuOpen && (
         <div
           id="mobile-navigation"
-          className="border-t border-gray-100 bg-white px-5 py-5 shadow-lg md:hidden"
+          className="border-t border-gray-100 bg-white px-5 py-5 shadow-lg lg:hidden"
         >
           <div className="flex flex-col gap-4">
             {navLinks.map((link) => (

@@ -1,84 +1,70 @@
-import { Clock, ArrowRight, Stethoscope } from "lucide-react";
+import { ArrowRight, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
+import { getServiceImage, handleImageError } from "@/lib/serviceImage";
 
 function ServiceContent({ services = [] }) {
   return (
-    
-      <section className="mx-auto max-w-7xl py-10">
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-[#00858B]">
-            Explore CareBook
-          </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Available healthcare services
-          </h2>
-           <p className="mt-2 text-sm text-slate-500">
-            Find the right consultation for your health needs.
-          </p>
-          </div>
-           <span className="hidden rounded-full bg-[#E8F6F5] px-4 py-2 text-sm font-medium text-[#007C86] sm:block">
-          {services.length} Services
-           </span>
-        </div>
-        {services.length === 0 ? (
-          <p className="py-10 text-center text-gray-500">
-            No services available at the moment.
-          </p>
-        ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {services.map((service) => (
-              <article
-                key={service._id}
-                className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#A5DAD7] hover:shadow-xl"
-              >
-                <div className="mb-6 flex  items-center justify-between ">
-                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E8F6F5] text-[#00858B] transition-colors group-hover:bg-[#00858B] group-hover:text-white">
-                  <Stethoscope size={25} />
-                  </div>
-                 <span className="rounded-full bg-slate-50 px-3 py-1 text-xs font-medium text-slate-500">
-                     Healthcare
-                 </span>
-                </div>
+    <section className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
+      <div className="mb-10 text-center">
+        <p className="text-sm font-semibold uppercase tracking-wider text-[#007C86]">
+          Explore CareBook
+        </p>
+        <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+          Available healthcare services
+        </h2>
+        <p className="mt-3 text-slate-600">
+          Find the right consultation for your health needs.
+        </p>
+      </div>
 
-                <h3 className="text-lg font-bold text-gray-900">
-                  {service.service_name}
-                </h3>
+      {services.length === 0 ? (
+        <p className="py-10 text-center text-slate-500">
+          No services available at the moment.
+        </p>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-3">
+          {services.map((service) => (
+            <Link
+              key={service._id}
+              to={`/services/${service._id}`}
+              className="group relative flex h-96 items-end overflow-hidden rounded-2xl bg-[#0B2B3C] shadow-sm transition hover:shadow-xl"
+            >
+              <img
+                src={getServiceImage(service.image)}
+                alt={service.service_name}
+                onError={handleImageError}
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-[#0B2B3C] via-[#0B2B3C]/50 via-45% to-transparent to-75%" />
 
-                <p className="mt-2 min-h-12 text-sm leading-6 text-gray-600">
+              <div className="relative w-full p-6 text-white">
+                <h3 className="text-2xl font-bold">{service.service_name}</h3>
+                <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-200">
                   {service.description}
                 </p>
-              <div className="my-6 border-t border-slate-100" />
-                <div className="mb-5 flex items-center justify-between">
-                  <div>
-                   <p className="text-xs text-slate-400">Consultation fee</p>
-                  <p className="mt-1 text-xl font-bold text-[#00858B]">
-                    ₹{service.price}
-                  </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 rounded-lg text-sm  bg-slate-50 px-3 py-2 text-slate-600">
-                    <Clock size={16} className="text-[#00858B]" />
+                <div className="mt-4 flex items-center justify-between border-t border-white/20 pt-4 text-sm font-semibold">
+                  <span>₹{service.price}</span>
+                  <span className="flex items-center gap-1.5">
+                    <Clock size={16} />
                     {service.duration} min
-                  </div>
+                  </span>
                 </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
 
-                <Link
-                  to={`/services/${service._id}`}
-                  className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-[#00858B] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#006D73]"
-                >
-                  View Details
-                  <ArrowRight size={17} 
-                    className="transition-transform group-hover:translate-x-1"
-                  />
-                </Link>
-              </article>
-            ))}
-          </div>
-        )}
-       
-      </section>
-  
+      <div className="mt-10 text-center">
+        <Link
+          to="/services"
+          className="inline-flex items-center gap-2 rounded-xl border border-[#007C86] px-6 py-3 font-semibold text-[#007C86] transition hover:bg-[#007C86] hover:text-white"
+        >
+          View All Services
+          <ArrowRight size={17} />
+        </Link>
+      </div>
+    </section>
   );
 }
 

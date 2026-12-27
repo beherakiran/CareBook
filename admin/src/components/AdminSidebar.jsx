@@ -5,9 +5,10 @@ import {
   CalendarDays,
   ClipboardList,
   HeartHandshake,
+  X,
 } from "lucide-react";
 
-function AdminSidebar() {
+function AdminSidebar({ isOpen, onClose }) {
   const menuItems = [
     {
       name: "Dashboard",
@@ -32,7 +33,28 @@ function AdminSidebar() {
   ];
 
   return (
-    <aside className="w-64 min-h-screen bg-white border-r border-slate-200 p-5">
+    <>
+    {isOpen && (
+      <div
+        onClick={onClose}
+        className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+      />
+    )}
+
+    <aside
+      className={`w-64 min-h-screen bg-white border-r border-slate-200 p-5 lg:static lg:block ${
+        isOpen ? "fixed inset-y-0 left-0 z-40" : "hidden"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close menu"
+        className="absolute right-4 top-5 rounded-lg p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+      >
+        <X size={20} />
+      </button>
+
       <h2 className="text-2xl font-bold text-teal-700 mb-8 flex items-center gap-2">
        <Stethoscope size={24} strokeWidth={2.2} />
         CareBook
@@ -46,6 +68,7 @@ function AdminSidebar() {
             <NavLink
               key={item.path}
               to={item.path}
+              onClick={onClose}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
                   isActive
@@ -61,6 +84,7 @@ function AdminSidebar() {
         })}
       </nav>
     </aside>
+    </>
   );
 }
 

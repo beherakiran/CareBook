@@ -14,7 +14,7 @@ function ServiceForm() {
     price: "",
     duration: "",
   });
-
+  const [image, setImage] = useState(null);
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormData((prevData) => ({
@@ -27,11 +27,21 @@ function ServiceForm() {
   event.preventDefault();
 
   try {
+    const serviceData = new FormData();
+
+    Object.entries(formData).forEach(([key, value]) => {
+      serviceData.append(key, value);
+    });
+
+    if (image) {
+      serviceData.append("image", image);
+    }
+
     let response;
     if (isEditMode) {
-      response = await updateService(id, formData);
+      response = await updateService(id, serviceData);
     } else {
-      response = await createService(formData);
+      response = await createService(serviceData);
     }
     if (response._status) {
       alert(response._message);
@@ -105,6 +115,18 @@ useEffect(() => {
             rows="4"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500"
           />
+        </div>
+        <div>
+         <label className="mb-2 block text-sm font-medium text-slate-700">
+            Service Image
+         </label>
+         <input
+          type="file"
+          name="image"
+          accept="image/*"
+          onChange={(e) => setImage(e.target.files[0])}
+          className="w-full rounded-lg border border-slate-300 p-2"
+        />
         </div>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>

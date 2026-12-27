@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors"
 import dotenv from "dotenv";
+import { uploadDir } from "./src/middleware/upload.middleware.js";
 
 dotenv.config();
 
@@ -9,6 +10,7 @@ const PORT = process.env.PORT ;
 
 server.use(express.json());
 server.use(express.urlencoded({ extended: true }));
+server.use("/uploads", express.static(uploadDir));
  
 const allowedOrigins = process.env.FRONTEND_URL.split(",").map(
   (origin) => origin.trim()

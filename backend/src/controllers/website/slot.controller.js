@@ -1,11 +1,15 @@
 import slotModel from "../../models/slot.model.js";
+import { getSlotDateTime } from "../../utils/slotTime.js";
 
 export const view = async (request, response,next) => {
   try {
-    const result = await slotModel.find({
+    const slots = await slotModel.find({
       status: "available",
       deleted_at: null,
     });
+    const result = slots.filter(
+      (slot) => getSlotDateTime(slot.date, slot.start_time) > new Date()
+    );
 
     if (result.length === 0) {
       return response.status(404).send({

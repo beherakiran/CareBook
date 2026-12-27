@@ -13,6 +13,13 @@ export const login = async (request, response,next) => {
     _data: null
   });
 }
+  if (typeof request.body.email !== "string") {
+    return response.status(400).send({
+      _status: false,
+      _message: "Email must be a valid string.",
+      _data: null,
+    });
+  }
   var checkUser = await UserModel.findOne({
     email: request.body.email,
     role_type: "admin",
@@ -165,6 +172,16 @@ export const changePassword = async (request, response,next) => {
       const data = {
         _status: false,
         _message: "New password and confirm password do not match.",
+        _data: "",
+      };
+
+      return response.send(data);
+    }
+
+    if (typeof new_password !== "string" || new_password.length < 8) {
+      const data = {
+        _status: false,
+        _message: "Password must contain at least 8 characters.",
         _data: "",
       };
 

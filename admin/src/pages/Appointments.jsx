@@ -196,17 +196,17 @@ const Appointments = () => {
             Loading appointments...
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50 text-gray-600">
+          <div className="w-0 min-w-full overflow-x-auto">
+            <table className="w-full min-w-5xl text-sm text-left">
+              <thead className="bg-gray-50 text-gray-600 whitespace-nowrap">
                 <tr>
                   <th className="px-5 py-4">Patient</th>
-                  <th className="px-5 py-4">Service</th>
+                  <th className="px-5 py-4 min-w-48">Service</th>
                   <th className="px-5 py-4">Appointment Date</th>
                   <th className="px-5 py-4">Time</th>
                   <th className="px-5 py-4">Price</th>
                   <th className="px-5 py-4">Status</th>
-                  <th className="px-5 py-4">Actions</th>
+                  <th className="px-5 py-4 w-40">Actions</th>
                 </tr>
               </thead>
 
@@ -240,15 +240,17 @@ const Appointments = () => {
                         </p>
 
                         <p className="text-xs text-gray-500 mt-1">
-                          {appointment.service_id?.duration || "N/A"}
+                          {appointment.service_id?.duration
+                            ? `${appointment.service_id.duration} mins`
+                            : "N/A"}
                         </p>
                       </td>
 
-                      <td className="px-5 py-4 text-gray-700">
+                      <td className="px-5 py-4 text-gray-700 whitespace-nowrap">
                         {formatDate(appointment.slot_id?.date)}
                       </td>
 
-                      <td className="px-5 py-4 text-gray-700">
+                      <td className="px-5 py-4 text-gray-700 whitespace-nowrap">
                         {appointment.slot_id
                           ? `${appointment.slot_id.start_time} - ${appointment.slot_id.end_time}`
                           : "N/A"}
@@ -260,7 +262,7 @@ const Appointments = () => {
                           : "N/A"}
                       </td>
 
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-4 whitespace-nowrap">
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusStyle(
                             appointment.appointment_status,
@@ -270,7 +272,7 @@ const Appointments = () => {
                         </span>
                       </td>
 
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-4 whitespace-nowrap">
                         {appointment.appointment_status === "booked" ? (
                           <div className="flex flex-col gap-2">
                             <button

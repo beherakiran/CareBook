@@ -34,7 +34,7 @@ const slotSchema = new mongoose.Schema({
 
 slotSchema.index(
     { date: 1, start_time: 1 },
-    { unique: true }
+    { unique: true, partialFilterExpression: { deleted_at: null } }
 );
 
 const slotModel = mongoose.model("Slot",slotSchema);

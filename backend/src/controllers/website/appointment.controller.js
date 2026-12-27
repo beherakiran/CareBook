@@ -2,6 +2,7 @@ import ServiceModel from "../../models/service.model.js";
 import slotModel from "../../models/slot.model.js";
 import appointmentModel from "../../models/appointment.model.js";
 import mongoose from "mongoose";
+import { getSlotDateTime } from "../../utils/slotTime.js";
 
 export const book = async (request, response,next) => {
   try {
@@ -37,6 +38,21 @@ export const book = async (request, response,next) => {
         _data: null,
       });
     }
+    const selectedSlot = await slotModel.findOne({
+      _id: slot_id,
+      deleted_at: null,
+    });
+    if (
+      selectedSlot &&
+      !(getSlotDateTime(selectedSlot.date, selectedSlot.start_time) > new Date())
+    ) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Past slots cannot be booked.",
+        _data: null,
+      });
+    }
+
     const slot = await slotModel.findOneAndUpdate(
       {
         _id: slot_id,
@@ -148,7 +164,8 @@ export const cancelAppointment = async (request, response,next) => {
       });
     }
 
-    if (new Date(appointment.slot_id.date) < new Date()) {
+    const { date, start_time } = appointment.slot_id;
+    if (getSlotDateTime(date, start_time) <= new Date()) {
       return response.status(400).send({
         _status: false,
         _message: "Past appointments cannot be cancelled.",

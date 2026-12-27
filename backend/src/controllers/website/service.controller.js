@@ -6,7 +6,7 @@ export const view = async (request, response ,next) => {
     status: true,
     deleted_at: null,
   })
-    .select("service_name description price duration")
+    .select("service_name description price duration image")
     .sort({
       service_name: "asc",
       _id: "desc",

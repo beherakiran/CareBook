@@ -78,6 +78,7 @@ const Slots = () => {
         {loading ? (
           <p className="p-6 text-center text-gray-500">Loading slots...</p>
         ) : (
+          <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-gray-50 text-gray-600">
               <tr>
@@ -141,6 +142,7 @@ const Slots = () => {
               )}
             </tbody>
           </table>
+          </div>
         )}
 
         {!loading && pagination && (

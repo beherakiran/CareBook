@@ -1,5 +1,22 @@
 import ServiceModel from "../../models/service.model.js";
 
+import fs from "fs/promises";
+import path from "path";
+import { uploadDir } from "../../middleware/upload.middleware.js";
+
+const removeImage = async (imagePath) => {
+  if (!imagePath) return;
+  const filename = path.basename(imagePath);
+  try {
+    await fs.unlink(path.join(uploadDir, filename));
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      console.error("Unable to remove service image:", error);
+    }
+  }
+};
+
+
 export const create = async (request, response,next) => {
   try{
   const existingService = await ServiceModel.findOne({
@@ -7,6 +24,9 @@ export const create = async (request, response,next) => {
     deleted_at: null,
   });
     if (existingService) {
+        if (request.file) {
+        await removeImage(`/uploads/${request.file.filename}`);
+      }
       const data = {
         _status: false,
         _message: "Service already exists",
@@ -15,9 +35,9 @@ export const create = async (request, response,next) => {
       return response.status(409).send(data);
     }
 
-   const result = await new ServiceModel(request.body).save();
-      
-      
+   const result = await new ServiceModel({...request.body,
+   image: request.file ? `/uploads/${request.file.filename}` : "",
+  }).save();
         const data = {
           _status: true,
           _message: "record created",
@@ -26,6 +46,9 @@ export const create = async (request, response,next) => {
         return response.status(201).send(data);
       }
   catch (error) {
+    if (request.file) {
+      await removeImage(request.file.filename);
+    }
     next(error)
   }
 };
@@ -61,7 +84,7 @@ export const view = async (request, response,next) => {
   var totalRecords = await ServiceModel.countDocuments(condition);
 
  const result = await ServiceModel.find(condition)
-    .select("service_name description price duration status")
+    .select("service_name description price duration image status")
     .sort({
       service_name: "asc",
       _id: "desc",
@@ -135,6 +158,19 @@ export const update = async (request, response,next) => {
       updated_at: Date.now(),
   };
 
+    // The image only changes when a new file is uploaded
+    delete dateUpdate.image;
+    let oldImage = "";
+
+    if (request.file) {
+      const existingService = await ServiceModel.findOne({
+        _id: request.params.id,
+        deleted_at: null,
+      }).select("image");
+      oldImage = existingService?.image;
+      dateUpdate.image = `/uploads/${request.file.filename}`;
+    }
+
  const result = await ServiceModel.updateOne(
     {
       _id: request.params.id,
@@ -145,12 +181,17 @@ export const update = async (request, response,next) => {
   )
     
       if (result.matchedCount === 0) {
+        if (request.file) {
+          await removeImage(request.file.filename);
+        }
         return response.send({
           _status: false,
           _message: "Service not found",
           _data: "",
         });
       }
+
+      await removeImage(oldImage);
 
       const data = {
         _status: true,
@@ -160,6 +201,9 @@ export const update = async (request, response,next) => {
       return response.send(data);
     }
     catch(error) {
+      if (request.file) {
+        await removeImage(request.file.filename);
+      }
       next(error);
     }
 };

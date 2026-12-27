@@ -21,6 +21,10 @@ const serviceSchema = new mongoose.Schema({
     required: [true, "Service duration is required"],
     min: [1, "Duration must be at least 1 minute"],
   },
+   image: {
+    type: String,
+    default: "",
+  },
   status: {
     type: Boolean,
     default: true,

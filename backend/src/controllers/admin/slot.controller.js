@@ -1,4 +1,16 @@
 import slotModel from "../../models/slot.model.js";
+import { getSlotDateTime } from "../../utils/slotTime.js";
+
+const getSlotError = (date, start_time, end_time) => {
+  const start = getSlotDateTime(date, start_time);
+  const end = getSlotDateTime(date, end_time);
+
+  if (isNaN(start) || isNaN(end)) return "Invalid slot date or time.";
+  if (end <= start) return "End time must be later than start time.";
+  if (start <= new Date()) return "Slot cannot be in the past.";
+
+  return "";
+};
 
 export const create = async (request, response,next) => {
   try {
@@ -11,6 +23,15 @@ export const create = async (request, response,next) => {
         _data: null,
       });
     }
+    const slotError = getSlotError(date, start_time, end_time);
+    if (slotError) {
+      return response.status(400).send({
+        _status: false,
+        _message: slotError,
+        _data: null,
+      });
+    }
+
     const result = await slotModel(request.body).save();
 
     return response.status(201).send({
@@ -112,6 +133,15 @@ export const update = async (request, response,next) => {
                 _data: null
             });
         }
+        const slotError = getSlotError(date, start_time, end_time);
+        if (slotError) {
+          return response.status(400).send({
+            _status: false,
+            _message: slotError,
+            _data: null,
+          });
+        }
+
         const result = await slotModel.findOneAndUpdate(
             {
                 _id: id,

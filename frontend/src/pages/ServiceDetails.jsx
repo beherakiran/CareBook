@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Clock, ArrowLeft, CalendarDays, Stethoscope } from "lucide-react";
 import { getServiceDetails } from "@/services/serviceApi";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 
 function ServiceDetails() {
+  const navigate = useNavigate();
   const { id } = useParams();
 
   const [service, setService] = useState(null);
@@ -57,17 +60,17 @@ function ServiceDetails() {
   }
 
   return (
-    <section className="min-h-screen bg-[#F0F8FA] px-4 py-12">
+    <section className="page-band min-h-screen px-4 py-12">
       <div className="mx-auto max-w-5xl">
         <Link
           to="/services"
-          className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-[#007C86] hover:underline"
+          className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-white hover:underline"
         >
           <ArrowLeft size={17} />
           Back to Services
         </Link>
 
-        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl bg-white shadow-lg">
           <div className="bg-[#E6F4F3] px-6 py-10 sm:px-10">
             <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-white text-[#007C86]">
               <Stethoscope size={28} />
@@ -77,7 +80,7 @@ function ServiceDetails() {
               CareBook Service
             </p>
 
-            <h1 className="text-3xl font-bold text-gray-900 sm:text-4xl">
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl">
               {service.service_name}
             </h1>
 
@@ -112,12 +115,16 @@ function ServiceDetails() {
             <p className="mb-4 text-sm text-gray-600">
               Ready to schedule your appointment?
             </p>
-            <Link
-              to="/services"
-              className="inline-flex items-center justify-center rounded-md bg-[#007C86] px-4 py-2 text-sm font-medium text-white hover:bg-[#00656D]"
-            >
-              Book Appointment
-            </Link>
+            <Button
+              onClick={() =>
+              navigate("/book-appointment", {
+             state: { serviceId: service._id },
+             })
+            }
+  className="h-12 rounded-xl bg-[#007C86] px-6 text-base font-semibold hover:bg-[#00656D]"
+>
+  Book Appointment
+</Button>
           </div>
         </div>
       </div>

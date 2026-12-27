@@ -140,6 +140,12 @@
 }
 
 
+/* Teal band behind the page title. The shadow continues the page colour down to the footer. */
+@utility page-band {
+  background: linear-gradient(#007C86 20rem, #F0F8FA 20rem);
+  box-shadow: 0 6rem #F0F8FA;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

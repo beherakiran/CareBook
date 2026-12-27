@@ -18,6 +18,13 @@ export const register = async (request, response, next) => {
         _data: null,
       });
     }
+    if (typeof password !== "string" || password.length < 8) {
+      return response.status(400).send({
+        _status: false,
+        _message: "Password must contain at least 8 characters.",
+        _data: null,
+      });
+    }
     const saveData = {
       ...body,
       password: await bcrypt.hash(password, saltRounds),
@@ -56,6 +63,13 @@ export const login = async (request, response, next) => {
       return response.status(400).send({
         _status: false,
         _message: "Email and password are required.",
+        _data: null,
+      });
+    }
+    if (typeof email !== "string") {
+      return response.status(400).send({
+        _status: false,
+        _message: "Email must be a valid string.",
         _data: null,
       });
     }
@@ -211,6 +225,16 @@ export const changePassword = async (request, response, next) => {
       const data = {
         _status: false,
         _message: "New password and confirm password do not match.",
+        _data: "",
+      };
+
+      return response.status(400).send(data);
+    }
+
+    if (typeof new_password !== "string" || new_password.length < 8) {
+      const data = {
+        _status: false,
+        _message: "Password must contain at least 8 characters.",
         _data: "",
       };
 

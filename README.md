@@ -31,7 +31,7 @@ The Contact page is a demo. It does not send messages, and its contact details a
 
 | Part | Technologies |
 | --- | --- |
-| Backend | Node.js, Express 5, MongoDB, Mongoose, JWT, bcrypt, Multer |
+| Backend | Node.js, Express 5, MongoDB, Mongoose, JWT, bcrypt, Multer, Cloudinary |
 | Patient frontend | React 19, Vite, Tailwind CSS 4, shadcn/ui components, React Router, Axios |
 | Admin frontend | React 19, Vite, Tailwind CSS 4, React Router, Axios |
 
@@ -67,13 +67,13 @@ CareBook/
 ├── backend/
 │   ├── server.js            Entry point
 │   ├── src/
-│   │   ├── config/          Database connection
+│   │   ├── config/          Database and Cloudinary connection
 │   │   ├── controllers/     admin/ and website/ controllers
 │   │   ├── middleware/      Authentication, uploads, rate limit, errors
 │   │   ├── models/          User, Service, Slot, Appointment
 │   │   ├── routes/          admin/ and website/ routes
-│   │   └── utils/           Slot date and time helper
-│   └── uploads/             Uploaded service images (created automatically)
+│   │   └── utils/           Slot time and service image helpers
+│   └── uploads/             Temporary uploads and older service images (created automatically)
 ├── frontend/                Patient website
 └── admin/                   Admin panel
 ```
@@ -82,6 +82,7 @@ CareBook/
 
 - Node.js 20.19 or later in the 20.x line, or 22.12 or later
 - A MongoDB database, either local or on MongoDB Atlas
+- A Cloudinary account for service images
 
 ## Setup
 
@@ -112,6 +113,9 @@ Each app has a `.env.example` file. Copy it to a new file named `.env` in the sa
 | `MONGO_URL` | MongoDB connection string |
 | `secret_key` | Secret used to sign JWTs. Use a long random value |
 | `FRONTEND_URL` | Allowed frontend origins, separated by commas |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret. Keep it on the backend only |
 
 To generate a secret:
 
@@ -195,7 +199,7 @@ In the admin panel, add at least one service and some future time slots. Patient
 | Admin services | `/api/admin-panel/service` |
 | Admin slots | `/api/admin-panel/slot` |
 | Admin appointments | `/api/admin-panel/appointment` |
-| Uploaded images | `/uploads` |
+| Older local images | `/uploads` |
 
 Protected routes need an `Authorization: Bearer <token>` header.
 
@@ -215,9 +219,10 @@ This changes the indexes on the `slots` collection only. It does not change any 
 
 ## Uploaded images
 
-- Service images are saved in `backend/uploads` and served from `/uploads`. The database stores only the image path.
+- Service images are stored in Cloudinary, in the `carebook/services` folder. The database stores the secure URL and the `public_id`.
+- `backend/uploads` holds each file only while it is sent to Cloudinary. It also serves older service images saved there before Cloudinary was added.
 - JPG, PNG and WEBP files up to 5 MB are accepted.
-- The folder's contents are ignored by Git, so a fresh copy of the project has no uploaded images. Services without an image show a placeholder.
+- The folder's contents are ignored by Git, so a fresh copy of the project does not have the older local images. Services without an image show a placeholder.
 
 ## Deployment notes
 
@@ -225,7 +230,7 @@ This changes the indexes on the `slots` collection only. It does not change any 
 - Configure the frontend hosts to serve `index.html` for unknown paths, so that React Router links work after a refresh.
 - Start the backend with `npm start`, and set its environment variables on the host.
 - Set `FRONTEND_URL` to the deployed patient and admin URLs.
-- Many hosts delete local files when the app restarts or redeploys. Use a host with persistent storage for `backend/uploads`, or uploaded images will be lost.
+- Many hosts delete local files when the app restarts or redeploys. Cloudinary images are not affected, but older `/uploads` images are. Upload those again from the admin panel to move them to Cloudinary.
 
 ## Scripts
 

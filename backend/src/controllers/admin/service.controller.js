@@ -3,7 +3,12 @@ import ServiceModel from "../../models/service.model.js";
 import fs from "fs/promises";
 import path from "path";
 import { uploadDir } from "../../middleware/upload.middleware.js";
+import {
+  deleteServiceImage,
+  uploadServiceImage,
+} from "../../utils/serviceImage.js";
 
+// Removes a file from the local uploads folder
 const removeImage = async (imagePath) => {
   if (!imagePath) return;
   const filename = path.basename(imagePath);
@@ -18,15 +23,13 @@ const removeImage = async (imagePath) => {
 
 
 export const create = async (request, response,next) => {
+  let newImage = null;
   try{
   const existingService = await ServiceModel.findOne({
    service_name: request.body.service_name,
     deleted_at: null,
   });
     if (existingService) {
-        if (request.file) {
-        await removeImage(`/uploads/${request.file.filename}`);
-      }
       const data = {
         _status: false,
         _message: "Service already exists",
@@ -35,8 +38,13 @@ export const create = async (request, response,next) => {
       return response.status(409).send(data);
     }
 
+   if (request.file) {
+     newImage = await uploadServiceImage(request.file.path);
+   }
+
    const result = await new ServiceModel({...request.body,
-   image: request.file ? `/uploads/${request.file.filename}` : "",
+   image: newImage?.image || "",
+   image_public_id: newImage?.image_public_id || "",
   }).save();
         const data = {
           _status: true,
@@ -46,10 +54,14 @@ export const create = async (request, response,next) => {
         return response.status(201).send(data);
       }
   catch (error) {
+    await deleteServiceImage(newImage?.image_public_id);
+    next(error)
+  }
+  finally {
+    // The local file is only temporary
     if (request.file) {
       await removeImage(request.file.filename);
     }
-    next(error)
   }
 };
 
@@ -152,6 +164,7 @@ export const details = async (request, response,next) => {
 }
 
 export const update = async (request, response,next) => {
+  let newImage = null;
   try {
     var dateUpdate = {
       ...request.body,
@@ -160,15 +173,25 @@ export const update = async (request, response,next) => {
 
     // The image only changes when a new file is uploaded
     delete dateUpdate.image;
-    let oldImage = "";
+    delete dateUpdate.image_public_id;
+    let existingService = null;
 
     if (request.file) {
-      const existingService = await ServiceModel.findOne({
+      existingService = await ServiceModel.findOne({
         _id: request.params.id,
         deleted_at: null,
-      }).select("image");
-      oldImage = existingService?.image;
-      dateUpdate.image = `/uploads/${request.file.filename}`;
+      }).select("image image_public_id");
+
+      if (!existingService) {
+        return response.send({
+          _status: false,
+          _message: "Service not found",
+          _data: "",
+        });
+      }
+
+      newImage = await uploadServiceImage(request.file.path);
+      Object.assign(dateUpdate, newImage);
     }
 
  const result = await ServiceModel.updateOne(
@@ -181,9 +204,7 @@ export const update = async (request, response,next) => {
   )
     
       if (result.matchedCount === 0) {
-        if (request.file) {
-          await removeImage(request.file.filename);
-        }
+        await deleteServiceImage(newImage?.image_public_id);
         return response.send({
           _status: false,
           _message: "Service not found",
@@ -191,7 +212,14 @@ export const update = async (request, response,next) => {
         });
       }
 
-      await removeImage(oldImage);
+      // The database now uses the new image, so the old one can be removed
+      if (newImage) {
+        if (existingService.image_public_id) {
+          await deleteServiceImage(existingService.image_public_id);
+        } else {
+          await removeImage(existingService.image);
+        }
+      }
 
       const data = {
         _status: true,
@@ -201,16 +229,25 @@ export const update = async (request, response,next) => {
       return response.send(data);
     }
     catch(error) {
+      await deleteServiceImage(newImage?.image_public_id);
+      next(error);
+    }
+    finally {
+      // The local file is only temporary
       if (request.file) {
         await removeImage(request.file.filename);
       }
-      next(error);
     }
 };
 
 
 export const deleteService = async (request, response,next) => {
   try {
+    const service = await ServiceModel.findOne({
+      _id: request.params.id,
+      deleted_at: null,
+    }).select("image_public_id");
+
     const result = await ServiceModel.updateOne(
       {
         _id: request.params.id,
@@ -227,6 +264,9 @@ export const deleteService = async (request, response,next) => {
         _data: "",
       });
     }
+
+    await deleteServiceImage(service?.image_public_id);
+
     return response.send({
       _status: true,
       _message: "record Deleted",

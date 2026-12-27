@@ -25,6 +25,11 @@ const serviceSchema = new mongoose.Schema({
     type: String,
     default: "",
   },
+  // Empty for services without an image or with an old local /uploads image
+  image_public_id: {
+    type: String,
+    default: "",
+  },
   status: {
     type: Boolean,
     default: true,

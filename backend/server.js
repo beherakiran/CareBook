@@ -23,6 +23,7 @@ server.use(cors({
 }))
 
 import connectDb from "./src/config/db.js";
+import { connectCloudinary } from "./src/config/cloudinary.js";
 
 import userRoutes from "./src/routes/website/user.routes.js";
 import adminRoutes from "./src/routes/admin/admin.routes.js"
@@ -36,6 +37,7 @@ import errorHandler from "./src/middleware/error.middleware.js";
 import dashboardRoutes from "./src/routes/admin/dashboard.routes.js";
 
 await connectDb();
+connectCloudinary();
 
 server.get("/",(req,res)=>{
     res.send("Welcome to CareBook")

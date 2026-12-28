@@ -33,7 +33,7 @@ export const login = async (request, response,next) => {
       _data: "",
     };
 
-    return response.send(data);
+    return response.status(401).send(data);
   }
 
   var checkPassword = await bcrypt.compare(
@@ -48,7 +48,7 @@ export const login = async (request, response,next) => {
       _data: "",
     };
 
-    return response.send(data);
+    return response.status(401).send(data);
   }
 
   const secretKey = process.env.secret_key;
@@ -57,6 +57,7 @@ export const login = async (request, response,next) => {
       role_type: checkUser.role_type 
     },
     secretKey,
+    { expiresIn: "7d" },
   );
   const result = checkUser.toObject();
   delete result.password;

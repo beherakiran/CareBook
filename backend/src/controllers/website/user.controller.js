@@ -9,7 +9,7 @@ const saltRounds = 10;
 export const register = async (request, response, next) => {
   try {
     const body = request.body || {};
-    const { password } = body;
+    const { name, email, mobile_number, address, age, gender, password } = body;
 
     if (!password) {
       return response.status(400).send({
@@ -26,7 +26,12 @@ export const register = async (request, response, next) => {
       });
     }
     const saveData = {
-      ...body,
+      name,
+      email,
+      mobile_number,
+      address,
+      age,
+      gender,
       password: await bcrypt.hash(password, saltRounds),
       role_type: "user",
     };
@@ -36,6 +41,7 @@ export const register = async (request, response, next) => {
     var token = jwt.sign(
       { userId: result._id, role_type: result.role_type },
       secretKey,
+      { expiresIn: "7d" },
     );
 
     var userData = result.toObject();
@@ -110,6 +116,7 @@ export const login = async (request, response, next) => {
         role_type: checkUser.role_type,
       },
       secretKey,
+      { expiresIn: "7d" },
     );
     var userData = checkUser.toObject();
     delete userData.password;

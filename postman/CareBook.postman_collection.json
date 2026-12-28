@@ -1,0 +1,3820 @@
+{
+  "info": {
+    "name": "CareBook API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Covers all 31 CareBook API endpoints, plus security and validation tests.\n\n## Before you run it\n\n1. Open the collection's **Variables** tab and fill in `patientEmail`, `patientPassword`, `adminEmail` and `adminPassword`. Use test accounts. Do not share or export the collection with passwords in it.\n2. In **Admin APIs > Services > Create service with image**, choose an image file.\n3. Make sure at least one active service and one future slot exist.\n4. Run the whole collection in order. The first request can take up to a minute while the Render server wakes up.\n\nThe two Login requests save `patientToken` and `adminToken` automatically.\n\n## Labels\n\n| Label | Meaning |\n| --- | --- |\n| None | Changes nothing |\n| [WRITES] | Changes data. A full run removes the demo service and slot and cancels its booking |\n| [DESTRUCTIVE] | Deletes data. Uses only the demo service or slot from the same run |\n| [PERMANENT] | Cannot be undone through the API. Skipped unless `allowPermanentChanges` is `true` |\n\n## Limits\n\nEach full run uses 3 of the 10 failed logins and 3 of the 10 registrations allowed every 15 minutes, so run it at most 3 times in 15 minutes."
+  },
+  "item": [
+    {
+      "name": "Patient APIs",
+      "item": [
+        {
+          "name": "Account",
+          "item": [
+            {
+              "name": "[PERMANENT] Register",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// PERMANENT: only runs when the allowPermanentChanges variable is set to true",
+                      "if (pm.variables.get(\"allowPermanentChanges\") !== \"true\") {",
+                      "  console.warn(\"Skipped. Set allowPermanentChanges to true to run this request.\");",
+                      "  pm.execution.skipRequest();",
+                      "}",
+                      "// A random password for a throwaway account. It is never saved.",
+                      "pm.variables.set(\"throwawayPassword\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                      "pm.variables.set(\"throwawayEmail\", \"postman.\" + Date.now() + \"@example.com\");"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Token is returned\", () => pm.expect(pm.response.json()._token).to.be.a(\"string\"));",
+                      "pm.test(\"Account is an active user\", () => {",
+                      "  pm.expect(pm.response.json()._data.role_type).to.eql(\"user\");",
+                      "  pm.expect(pm.response.json()._data.status).to.eql(true);",
+                      "});",
+                      "pm.test(\"Password is not returned\", () => pm.expect(pm.response.json()._data).to.not.have.property(\"password\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Demo\",\n  \"email\": \"{{throwawayEmail}}\",\n  \"mobile_number\": \"9000000000\",\n  \"address\": \"Demo address\",\n  \"age\": 30,\n  \"gender\": \"other\",\n  \"password\": \"{{throwawayPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "register"
+                  ]
+                },
+                "description": "Access: Public. Limited to 10 requests per 15 minutes per IP address.\n\nPERMANENT: creates a throwaway account with a random password. No API can delete it. Runs only when `allowPermanentChanges` is `true`. The new token is not saved, so `patientToken` stays the one from Login."
+              },
+              "response": []
+            },
+            {
+              "name": "Login",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Stops with a clear message if the login details have not been filled in",
+                      "const missing = [\"patientEmail\",\"patientPassword\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  throw new Error(\"Fill in these collection variables first: \" + missing.join(\", \"));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "const body = pm.response.json();",
+                      "if (body._token) {",
+                      "  pm.collectionVariables.set(\"patientToken\", body._token);",
+                      "}",
+                      "pm.test(\"Token is captured as patientToken\", () => pm.expect(body._token).to.be.a(\"string\").and.not.empty);",
+                      "pm.test(\"Token belongs to role 'user' and lasts 7 days\", () => {",
+                      "  const part = body._token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\");",
+                      "  const payload = JSON.parse(atob(part + \"=\".repeat((4 - (part.length % 4)) % 4)));",
+                      "  pm.expect(payload.role_type).to.eql(\"user\");",
+                      "  pm.expect(payload.exp - payload.iat).to.eql(7 * 24 * 60 * 60);",
+                      "});",
+                      "pm.test(\"Password is not returned\", () => pm.expect(pm.response.json()._data).to.not.have.property(\"password\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{patientEmail}}\",\n  \"password\": \"{{patientPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "login"
+                  ]
+                },
+                "description": "Access: Public. Saves the JWT as `patientToken`. Ten failed logins in 15 minutes block further logins from the same IP address."
+              },
+              "response": []
+            },
+            {
+              "name": "View profile",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Password is not returned\", () => pm.expect(pm.response.json()._data).to.not.have.property(\"password\"));",
+                      "if (pm.response.json()._status) pm.collectionVariables.set(\"patientName\", pm.response.json()._data.name);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/view-profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "view-profile"
+                  ]
+                },
+                "description": "Access: Logged-in patient. Saves the current name for the next request."
+              },
+              "response": []
+            },
+            {
+              "name": "[WRITES] Update profile",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\",\"patientName\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Name is unchanged\", () => pm.expect(pm.response.json()._data.name).to.eql(pm.variables.get(\"patientName\")));",
+                      "pm.test(\"Password is not returned\", () => pm.expect(pm.response.json()._data).to.not.have.property(\"password\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{patientName}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/update-profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "update-profile"
+                  ]
+                },
+                "description": "Access: Logged-in patient. Sends the current name back, so only `updated_at` changes. Also accepts `email`, `mobile_number`, `address`, `age` and `gender`."
+              },
+              "response": []
+            },
+            {
+              "name": "[PERMANENT] Change password",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// PERMANENT: only runs when the allowPermanentChanges variable is set to true",
+                      "if (pm.variables.get(\"allowPermanentChanges\") !== \"true\") {",
+                      "  console.warn(\"Skipped. Set allowPermanentChanges to true to run this request.\");",
+                      "  pm.execution.skipRequest();",
+                      "}",
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\",\"patientPassword\",\"patientNewPassword\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "if (pm.response.json()._status) {",
+                      "  // Swap the two values so that the next login uses the new password",
+                      "  const scope = pm.environment.has(\"patientPassword\") ? pm.environment : pm.collectionVariables;",
+                      "  const oldPassword = pm.variables.get(\"patientPassword\");",
+                      "  scope.set(\"patientPassword\", pm.variables.get(\"patientNewPassword\"));",
+                      "  scope.set(\"patientNewPassword\", oldPassword);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"current_password\": \"{{patientPassword}}\",\n  \"new_password\": \"{{patientNewPassword}}\",\n  \"confirm_password\": \"{{patientNewPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/change-password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "change-password"
+                  ]
+                },
+                "description": "Access: Logged-in patient.\n\nPERMANENT: changes the test account's real password. Runs only when `allowPermanentChanges` is `true` and `patientNewPassword` is filled in. The two password variables are then swapped, so running it again changes the password back."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Services",
+          "item": [
+            {
+              "name": "List active services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "const services = pm.response.json()._data;",
+                      "pm.test(\"At least one service is returned\", () => pm.expect(services).to.be.an(\"array\").and.not.empty);",
+                      "if (services.length) {",
+                      "  pm.collectionVariables.set(\"serviceId\", services[0]._id);",
+                      "  pm.collectionVariables.set(\"existingServiceName\", services[0].service_name);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/service/view",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "service",
+                    "view"
+                  ]
+                },
+                "description": "Access: Public. Saves the first service as `serviceId`."
+              },
+              "response": []
+            },
+            {
+              "name": "Service details",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"serviceId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"The requested service is returned\", () => pm.expect(pm.response.json()._data._id).to.eql(pm.variables.get(\"serviceId\")));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/service/details/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "service",
+                    "details",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{serviceId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Public."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Slots",
+          "item": [
+            {
+              "name": "List available slots",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "[\"slotId\", \"slotDate\", \"slotStart\", \"slotEnd\"].forEach((key) => pm.collectionVariables.unset(key));",
+                      "pm.test(\"A future slot is available (if not, add one in the admin panel)\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  // Use the latest slot, because real patients are least likely to want it",
+                      "  const slot = pm.response.json()._data.sort((a, b) => (a.date + a.start_time < b.date + b.start_time ? 1 : -1))[0];",
+                      "  pm.collectionVariables.set(\"slotId\", slot._id);",
+                      "  pm.collectionVariables.set(\"slotDate\", slot.date);",
+                      "  pm.collectionVariables.set(\"slotStart\", slot.start_time);",
+                      "  pm.collectionVariables.set(\"slotEnd\", slot.end_time);",
+                      "  pm.test(\"Slot is available\", () => pm.expect(slot.status).to.eql(\"available\"));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/slot/view",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "slot",
+                    "view"
+                  ]
+                },
+                "description": "Access: Logged-in user. Saves the latest available slot as `slotId`. Returns 404 when no future slot is available; the booking requests are then skipped."
+              },
+              "response": []
+            },
+            {
+              "name": "Slot details",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"slotId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"The requested slot is returned\", () => pm.expect(pm.response.json()._data._id).to.eql(pm.variables.get(\"slotId\")));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/slot/details/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "slot",
+                    "details",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{slotId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Public."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Appointments",
+          "item": [
+            {
+              "name": "[WRITES] Book appointment",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\",\"serviceId\",\"slotId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.unset(\"appointmentId\");",
+                      "pm.collectionVariables.unset(\"cancelledAppointmentId\");",
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "if (pm.response.json()._status) pm.collectionVariables.set(\"appointmentId\", pm.response.json()._data._id);",
+                      "pm.test(\"Service and slot details are populated\", () => {",
+                      "  pm.expect(pm.response.json()._data.service_id).to.have.property(\"service_name\");",
+                      "  pm.expect(pm.response.json()._data.slot_id).to.have.property(\"start_time\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"service_id\": \"{{serviceId}}\",\n  \"slot_id\": \"{{slotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/appointment/bookAppointment",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "appointment",
+                    "bookAppointment"
+                  ]
+                },
+                "description": "Access: Logged-in user.\n\nWRITES: takes a real slot until **Cancel appointment** runs. Always run that request afterwards."
+              },
+              "response": []
+            },
+            {
+              "name": "My appointments",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Appointments are an array\", () => pm.expect(pm.response.json()._data).to.be.an(\"array\"));",
+                      "if (pm.variables.get(\"appointmentId\")) {",
+                      "  pm.test(\"The new booking is listed\", () => pm.expect(pm.response.json()._data.map((item) => item._id)).to.include(pm.variables.get(\"appointmentId\")));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/appointment/myAppointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "appointment",
+                    "myAppointments"
+                  ]
+                },
+                "description": "Access: Logged-in user. Returns only that user's appointments."
+              },
+              "response": []
+            },
+            {
+              "name": "[WRITES] Cancel appointment",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\",\"appointmentId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Appointment is cancelled\", () => pm.expect(pm.response.json()._data.appointment_status).to.eql(\"cancelled\"));",
+                      "if (pm.response.json()._status) {",
+                      "  pm.collectionVariables.set(\"cancelledAppointmentId\", pm.variables.get(\"appointmentId\"));",
+                      "  pm.collectionVariables.unset(\"appointmentId\");",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/appointment/cancelAppointment/:appointment_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "appointment",
+                    "cancelAppointment",
+                    ":appointment_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "appointment_id",
+                      "value": "{{appointmentId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Logged-in user, own appointments only.\n\nWRITES: frees the slot again. The cancelled record stays in the appointment history."
+              },
+              "response": []
+            }
+          ]
+        }
+      ],
+      "description": "The 12 endpoints used by the patient website. Folder authorization: `Bearer {{patientToken}}`.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{patientToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Admin APIs",
+      "item": [
+        {
+          "name": "Account",
+          "item": [
+            {
+              "name": "Login",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Stops with a clear message if the login details have not been filled in",
+                      "const missing = [\"adminEmail\",\"adminPassword\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  throw new Error(\"Fill in these collection variables first: \" + missing.join(\", \"));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "const body = pm.response.json();",
+                      "if (body._token) {",
+                      "  pm.collectionVariables.set(\"adminToken\", body._token);",
+                      "}",
+                      "pm.test(\"Token is captured as adminToken\", () => pm.expect(body._token).to.be.a(\"string\").and.not.empty);",
+                      "pm.test(\"Token belongs to role 'admin' and lasts 7 days\", () => {",
+                      "  const part = body._token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\");",
+                      "  const payload = JSON.parse(atob(part + \"=\".repeat((4 - (part.length % 4)) % 4)));",
+                      "  pm.expect(payload.role_type).to.eql(\"admin\");",
+                      "  pm.expect(payload.exp - payload.iat).to.eql(7 * 24 * 60 * 60);",
+                      "});",
+                      "pm.test(\"Password is not returned\", () => pm.expect(pm.response.json()._data).to.not.have.property(\"password\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/admin/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "admin",
+                    "login"
+                  ]
+                },
+                "description": "Access: Public. Saves the JWT as `adminToken`. Shares the failed-login limit with patient login."
+              },
+              "response": []
+            },
+            {
+              "name": "View profile",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Password is not returned\", () => pm.expect(pm.response.json()._data).to.not.have.property(\"password\"));",
+                      "if (pm.response.json()._status) pm.collectionVariables.set(\"adminName\", pm.response.json()._data.name);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/admin/view-profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "admin",
+                    "view-profile"
+                  ]
+                },
+                "description": "Access: Admin."
+              },
+              "response": []
+            },
+            {
+              "name": "[WRITES] Update profile",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"adminName\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Password is not returned\", () => pm.expect(pm.response.json()._data).to.not.have.property(\"password\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{adminName}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/admin/update-profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "admin",
+                    "update-profile"
+                  ]
+                },
+                "description": "Access: Admin. Sends the current name back, so only `updated_at` changes."
+              },
+              "response": []
+            },
+            {
+              "name": "[PERMANENT] Change password",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// PERMANENT: only runs when the allowPermanentChanges variable is set to true",
+                      "if (pm.variables.get(\"allowPermanentChanges\") !== \"true\") {",
+                      "  console.warn(\"Skipped. Set allowPermanentChanges to true to run this request.\");",
+                      "  pm.execution.skipRequest();",
+                      "}",
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"adminPassword\",\"adminNewPassword\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "if (pm.response.json()._status) {",
+                      "  // Swap the two values so that the next login uses the new password",
+                      "  const scope = pm.environment.has(\"adminPassword\") ? pm.environment : pm.collectionVariables;",
+                      "  const oldPassword = pm.variables.get(\"adminPassword\");",
+                      "  scope.set(\"adminPassword\", pm.variables.get(\"adminNewPassword\"));",
+                      "  scope.set(\"adminNewPassword\", oldPassword);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"current_password\": \"{{adminPassword}}\",\n  \"new_password\": \"{{adminNewPassword}}\",\n  \"confirm_password\": \"{{adminNewPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/admin/change-password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "admin",
+                    "change-password"
+                  ]
+                },
+                "description": "Access: Admin.\n\nPERMANENT: changes the admin account's real password. Runs only when `allowPermanentChanges` is `true` and `adminNewPassword` is filled in. The two password variables are then swapped."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Dashboard",
+          "item": [
+            {
+              "name": "Statistics",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"All four totals are numbers\", () => {",
+                      "  const data = pm.response.json()._data;",
+                      "  [\"totalAppointments\", \"pendingAppointments\", \"completedAppointments\", \"totalPatients\"].forEach((key) => pm.expect(data[key]).to.be.a(\"number\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/dashboard/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "dashboard",
+                    "stats"
+                  ]
+                },
+                "description": "Access: Admin."
+              },
+              "response": []
+            },
+            {
+              "name": "Recent appointments",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"At most five are returned\", () => pm.expect(pm.response.json()._data).to.be.an(\"array\").with.lengthOf.at.most(5));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/dashboard/recent-appointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "dashboard",
+                    "recent-appointments"
+                  ]
+                },
+                "description": "Access: Admin."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Services",
+          "item": [
+            {
+              "name": "[WRITES] Create service with image",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}",
+                      "pm.collectionVariables.set(\"demoServiceName\", \"Postman Demo Service \" + Date.now());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.unset(\"demoServiceId\");",
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "if (pm.response.json()._status) pm.collectionVariables.set(\"demoServiceId\", pm.response.json()._data._id);",
+                      "pm.test(\"Image is stored in Cloudinary\", () => pm.expect(pm.response.json()._data.image).to.match(/^https:\\/\\/res\\.cloudinary\\.com\\//));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "service_name",
+                      "value": "{{demoServiceName}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Temporary service created by the Postman collection.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "499",
+                      "type": "text"
+                    },
+                    {
+                      "key": "duration",
+                      "value": "30",
+                      "type": "text"
+                    },
+                    {
+                      "key": "status",
+                      "value": "false",
+                      "type": "text",
+                      "description": "Hidden from patients"
+                    },
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": "admin/src/assets/images/dental.jpg",
+                      "description": "JPG, PNG or WEBP, up to 5 MB. In the Postman app, choose a file here first."
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/service/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "service",
+                    "create"
+                  ]
+                },
+                "description": "Access: Admin. Body type: multipart/form-data. Postman sets the Content-Type header and boundary itself.\n\nWRITES: creates a hidden demo service and uploads its image. **Delete service** removes both. In the Postman app, choose an image for the `image` field first."
+              },
+              "response": []
+            },
+            {
+              "name": "List services",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"demoServiceId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"The demo service is found\", () => pm.expect(pm.response.json()._data.map((item) => item._id)).to.include(pm.variables.get(\"demoServiceId\")));",
+                      "pm.test(\"Pagination is included\", () => pm.expect(pm.response.json()._paginate).to.include.keys(\"current_page\", \"total_pages\", \"total_records\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"page\": 1,\n  \"limit\": 15,\n  \"service_name\": \"Postman Demo Service\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/service/view",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "service",
+                    "view"
+                  ]
+                },
+                "description": "Access: Admin. All body fields are optional. `service_name` searches by name."
+              },
+              "response": []
+            },
+            {
+              "name": "Service details",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"demoServiceId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Service is hidden from patients\", () => pm.expect(pm.response.json()._data.status).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/service/details/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "service",
+                    "details",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{demoServiceId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Admin."
+              },
+              "response": []
+            },
+            {
+              "name": "[WRITES] Update service",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"demoServiceId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"One service matched\", () => pm.expect(pm.response.json()._data.matchedCount).to.eql(1));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "service_name",
+                      "value": "{{demoServiceName}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Temporary service, updated by the Postman collection.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "599",
+                      "type": "text"
+                    },
+                    {
+                      "key": "duration",
+                      "value": "45",
+                      "type": "text"
+                    },
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": "admin/src/assets/images/dental.jpg",
+                      "description": "JPG, PNG or WEBP, up to 5 MB. In the Postman app, choose a file here first.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/service/update/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "service",
+                    "update",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{demoServiceId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Admin. Body type: multipart/form-data. Changes only the demo service. Enable the `image` field to replace its image."
+              },
+              "response": []
+            },
+            {
+              "name": "[WRITES] Change service status",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"demoServiceId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/service/changestatus/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "service",
+                    "changestatus",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{demoServiceId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Admin. Switches between active and inactive. The demo service becomes visible to patients until **Delete service** runs."
+              },
+              "response": []
+            },
+            {
+              "name": "[DESTRUCTIVE] Delete service",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"demoServiceId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "if (pm.response.json()._status) pm.collectionVariables.set(\"demoServiceId\", \"\");"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/service/delete/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "service",
+                    "delete",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{demoServiceId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Admin.\n\nDESTRUCTIVE: soft-deletes the service and deletes its Cloudinary image. Uses only the demo service created above. Never replace the ID with a real service."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Slots",
+          "item": [
+            {
+              "name": "[WRITES] Create slot",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}",
+                      "// A slot about two to three years ahead, at a quiet hour, so that patients are unlikely to pick it",
+                      "const days = 730 + Math.floor(Math.random() * 365);",
+                      "const minute = String(Math.floor(Math.random() * 60)).padStart(2, \"0\");",
+                      "pm.collectionVariables.set(\"demoSlotDate\", new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));",
+                      "pm.collectionVariables.set(\"demoSlotStart\", \"03:\" + minute);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.unset(\"demoSlotId\");",
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "if (pm.response.json()._status) pm.collectionVariables.set(\"demoSlotId\", pm.response.json()._data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{demoSlotDate}}\",\n  \"start_time\": \"{{demoSlotStart}}\",\n  \"end_time\": \"04:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "create"
+                  ]
+                },
+                "description": "Access: Admin. Times are India time.\n\nWRITES: patients can see this slot until **Delete slot** runs."
+              },
+              "response": []
+            },
+            {
+              "name": "List slots",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Pagination is included\", () => pm.expect(pm.response.json()._pagination).to.include.keys(\"totalRecords\", \"currentPage\", \"totalPages\", \"limit\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/view?page=1&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "view"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Access: Admin."
+              },
+              "response": []
+            },
+            {
+              "name": "Slot details",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"demoSlotId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"The demo slot is returned\", () => pm.expect(pm.response.json()._data._id).to.eql(pm.variables.get(\"demoSlotId\")));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/details/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "details",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{demoSlotId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Admin."
+              },
+              "response": []
+            },
+            {
+              "name": "[WRITES] Update slot",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"demoSlotId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"End time is updated\", () => pm.expect(pm.response.json()._data.end_time).to.eql(\"04:30\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{demoSlotDate}}\",\n  \"start_time\": \"{{demoSlotStart}}\",\n  \"end_time\": \"04:30\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/update/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "update",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{demoSlotId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Admin. Changes only the demo slot. Booked slots cannot be updated."
+              },
+              "response": []
+            },
+            {
+              "name": "[DESTRUCTIVE] Delete slot",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"demoSlotId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "if (pm.response.json()._status) pm.collectionVariables.set(\"demoSlotId\", \"\");"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/delete/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "delete",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{demoSlotId}}"
+                    }
+                  ]
+                },
+                "description": "Access: Admin.\n\nDESTRUCTIVE: soft-deletes the slot. Uses only the demo slot created above. Never replace the ID with a real slot."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Appointments",
+          "item": [
+            {
+              "name": "List appointments",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Pagination is included\", () => pm.expect(pm.response.json()._pagination).to.include.keys(\"totalRecords\", \"totalPages\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/appointment/view?page=1&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "appointment",
+                    "view"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "appointment_status",
+                      "value": "booked",
+                      "disabled": true,
+                      "description": "booked, completed, cancelled or no-show"
+                    },
+                    {
+                      "key": "date",
+                      "value": "2027-01-15",
+                      "disabled": true,
+                      "description": "Slot date, YYYY-MM-DD"
+                    }
+                  ]
+                },
+                "description": "Access: Admin. Returns 404 when nothing matches. The response contains patients' contact details, so do not save or share it as an example."
+              },
+              "response": []
+            },
+            {
+              "name": "[PERMANENT] Update appointment status",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// PERMANENT: only runs when the allowPermanentChanges variable is set to true",
+                      "if (pm.variables.get(\"allowPermanentChanges\") !== \"true\") {",
+                      "  console.warn(\"Skipped. Set allowPermanentChanges to true to run this request.\");",
+                      "  pm.execution.skipRequest();",
+                      "}",
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"appointmentIdToUpdate\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Appointment is completed\", () => pm.expect(pm.response.json()._data.appointment_status).to.eql(\"completed\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"appointment_status\": \"completed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/appointment/updateStatus/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "appointment",
+                    "updateStatus",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{appointmentIdToUpdate}}"
+                    }
+                  ]
+                },
+                "description": "Access: Admin. Accepts `completed` or `no-show`, for booked appointments only.\n\nPERMANENT: the status cannot be changed back and the slot stays used. Runs only when `allowPermanentChanges` is `true` and you paste a test booking's ID into `appointmentIdToUpdate`. The Security Tests folder covers this endpoint safely."
+              },
+              "response": []
+            }
+          ]
+        }
+      ],
+      "description": "The 19 endpoints used by the admin panel. Folder authorization: `Bearer {{adminToken}}`. All except Login need an admin token.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Security Tests",
+      "item": [
+        {
+          "name": "401 Not authenticated",
+          "item": [
+            {
+              "name": "Patient profile without a token",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Token is required\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/view-profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "view-profile"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Dashboard without a token",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Token is required\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/dashboard/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "dashboard",
+                    "stats"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Patient profile with an invalid token",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Invalid token\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "not-a-valid-token",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/view-profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "view-profile"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Patient login with a wrong password",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientEmail\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"No token is returned\", () => pm.expect(pm.response.json()).to.not.have.property(\"_token\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{patientEmail}}\",\n  \"password\": \"deliberately-wrong\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "login"
+                  ]
+                },
+                "description": "Counts as one failed login."
+              },
+              "response": []
+            },
+            {
+              "name": "Admin login with a wrong password",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminEmail\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"No token is returned\", () => pm.expect(pm.response.json()).to.not.have.property(\"_token\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"deliberately-wrong\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/admin/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "admin",
+                    "login"
+                  ]
+                },
+                "description": "Counts as one failed login."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "403 Not an admin",
+          "item": [
+            {
+              "name": "Patient token on the dashboard",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Admin only\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{patientToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/dashboard/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "dashboard",
+                    "stats"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Patient token on all appointments",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Admin only\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{patientToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/appointment/view",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "appointment",
+                    "view"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Patient token on create slot",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Admin only\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{patientToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "create"
+                  ]
+                },
+                "description": "The body is empty, so nothing could be created even if the check failed."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "409 Conflicts",
+          "item": [
+            {
+              "name": "Create a service that already exists",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"existingServiceName\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Service already exists\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "service_name",
+                      "value": "{{existingServiceName}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Duplicate test",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "-1",
+                      "type": "text",
+                      "description": "Invalid on purpose, so nothing can be created"
+                    },
+                    {
+                      "key": "duration",
+                      "value": "30",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/service/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "service",
+                    "create"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create a slot that already exists",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"slotDate\",\"slotStart\",\"slotEnd\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Slot already exists\"));",
+                      "if (pm.response.code === 201) {",
+                      "  // The unique index is missing (see the README), so remove the duplicate that was just created",
+                      "  pm.sendRequest({",
+                      "    url: pm.variables.get(\"baseUrl\") + \"/api/admin-panel/slot/delete/\" + pm.response.json()._data._id,",
+                      "    method: \"DELETE\",",
+                      "    header: { Authorization: \"Bearer \" + pm.variables.get(\"adminToken\") },",
+                      "  }, () => console.warn(\"Duplicate slot removed. Check the unique index on slots.\"));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{slotDate}}\",\n  \"start_time\": \"{{slotStart}}\",\n  \"end_time\": \"{{slotEnd}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "create"
+                  ]
+                },
+                "description": "Uses the date and time of an existing slot from **List available slots**."
+              },
+              "response": []
+            },
+            {
+              "name": "Book a slot that is not available",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\",\"serviceId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"no longer available\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{patientToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"service_id\": \"{{serviceId}}\",\n  \"slot_id\": \"000000000000000000000001\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/appointment/bookAppointment",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "appointment",
+                    "bookAppointment"
+                  ]
+                },
+                "description": "Uses a slot ID that does not exist. The API gives the same response for a slot that someone else has just booked."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Validation errors",
+          "item": [
+            {
+              "name": "Login without a password",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"required\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"someone@example.com\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "login"
+                  ]
+                },
+                "description": "Counts as one failed login."
+              },
+              "response": []
+            },
+            {
+              "name": "Register with a short password",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"at least 8 characters\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Demo\",\n  \"email\": \"short.password@example.com\",\n  \"password\": \"short\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "register"
+                  ]
+                },
+                "description": "Counts towards the registration limit."
+              },
+              "response": []
+            },
+            {
+              "name": "Register with an invalid age",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A random password for a throwaway account. It is never saved.",
+                      "pm.variables.set(\"throwawayPassword\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                      "pm.variables.set(\"throwawayEmail\", \"postman.\" + Date.now() + \"@example.com\");"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Age should be at least 18\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Demo\",\n  \"email\": \"{{throwawayEmail}}\",\n  \"mobile_number\": \"9000000000\",\n  \"address\": \"Demo address\",\n  \"age\": 10,\n  \"gender\": \"other\",\n  \"password\": \"{{throwawayPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "register"
+                  ]
+                },
+                "description": "Counts towards the registration limit."
+              },
+              "response": []
+            },
+            {
+              "name": "Register with an email already in use",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientEmail\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}",
+                      "// A random password for a throwaway account. It is never saved.",
+                      "pm.variables.set(\"throwawayPassword\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                      "pm.variables.set(\"throwawayEmail\", \"postman.\" + Date.now() + \"@example.com\");"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"already in use\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Demo\",\n  \"email\": \"{{patientEmail}}\",\n  \"mobile_number\": \"9000000000\",\n  \"address\": \"Demo address\",\n  \"age\": 30,\n  \"gender\": \"other\",\n  \"password\": \"{{throwawayPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "register"
+                  ]
+                },
+                "description": "The API reports this as 400, because the model's email validator finds it before the database's unique index does. Counts towards the registration limit."
+              },
+              "response": []
+            },
+            {
+              "name": "[PERMANENT] Register as an admin is ignored",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// PERMANENT: only runs when the allowPermanentChanges variable is set to true",
+                      "if (pm.variables.get(\"allowPermanentChanges\") !== \"true\") {",
+                      "  console.warn(\"Skipped. Set allowPermanentChanges to true to run this request.\");",
+                      "  pm.execution.skipRequest();",
+                      "}",
+                      "// A random password for a throwaway account. It is never saved.",
+                      "pm.variables.set(\"throwawayPassword\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                      "pm.variables.set(\"throwawayEmail\", \"postman.\" + Date.now() + \"@example.com\");"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.test(\"_status is true\", () => pm.expect(pm.response.json()._status).to.eql(true));",
+                      "pm.test(\"Role and status cannot be set by the client\", () => {",
+                      "  pm.expect(pm.response.json()._data.role_type).to.eql(\"user\");",
+                      "  pm.expect(pm.response.json()._data.status).to.eql(true);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Demo\",\n  \"email\": \"{{throwawayEmail}}\",\n  \"mobile_number\": \"9000000000\",\n  \"address\": \"Demo address\",\n  \"age\": 30,\n  \"gender\": \"other\",\n  \"password\": \"{{throwawayPassword}}\",\n  \"role_type\": \"admin\",\n  \"status\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "register"
+                  ]
+                },
+                "description": "PERMANENT: creates a throwaway account. Runs only when `allowPermanentChanges` is `true`."
+              },
+              "response": []
+            },
+            {
+              "name": "Service details with an invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Invalid ID\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/service/details/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "service",
+                    "details",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "not-an-id"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Book without a slot",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\",\"serviceId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"required\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{patientToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"service_id\": \"{{serviceId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/appointment/bookAppointment",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "appointment",
+                    "bookAppointment"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Cancel with an invalid ID",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"patientToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Invalid appointment ID\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{patientToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/website/user/appointment/cancelAppointment/:appointment_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "website",
+                    "user",
+                    "appointment",
+                    "cancelAppointment",
+                    ":appointment_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "appointment_id",
+                      "value": "not-an-id"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create a service with a negative price",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Price cannot be negative\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "service_name",
+                      "value": "Postman Validation {{$timestamp}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Validation test",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "-1",
+                      "type": "text"
+                    },
+                    {
+                      "key": "duration",
+                      "value": "30",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/service/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "service",
+                    "create"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create a slot without times",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"All fields are required\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"2030-01-15\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "create"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create a slot in the past",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"cannot be in the past\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"2020-01-15\",\n  \"start_time\": \"10:00\",\n  \"end_time\": \"10:30\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "create"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create a slot that ends before it starts",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"End time must be later\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"2035-01-15\",\n  \"start_time\": \"11:00\",\n  \"end_time\": \"10:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/slot/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "slot",
+                    "create"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Update appointment to an invalid status",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"Invalid appointment status\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"appointment_status\": \"not-a-status\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/appointment/updateStatus/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "appointment",
+                    "updateStatus",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "000000000000000000000001"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Complete a cancelled appointment (404)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Skips this request if an earlier one has not supplied these values",
+                      "const missing = [\"adminToken\",\"cancelledAppointmentId\"].filter((key) => !pm.variables.get(key));",
+                      "if (missing.length) {",
+                      "  console.warn(\"Skipped. Missing: \" + missing.join(\", \"));",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                      "pm.test(\"_status is false\", () => pm.expect(pm.response.json()._status).to.eql(false));",
+                      "pm.test(\"Message explains the problem\", () => pm.expect(pm.response.json()._message).to.include(\"cannot be updated\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"appointment_status\": \"completed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin-panel/appointment/updateStatus/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin-panel",
+                    "appointment",
+                    "updateStatus",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{cancelledAppointmentId}}"
+                    }
+                  ]
+                },
+                "description": "Safe on live data: only booked appointments can be updated, so the cancelled test booking does not change."
+              },
+              "response": []
+            }
+          ]
+        }
+      ],
+      "description": "Requests that the API must reject. They create nothing, apart from the one marked PERMANENT."
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://carebook-2jyq.onrender.com",
+      "type": "string",
+      "description": "Backend URL, without a slash at the end"
+    },
+    {
+      "key": "patientToken",
+      "value": "",
+      "type": "string",
+      "description": "Set by patient Login"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string",
+      "description": "Set by admin Login"
+    },
+    {
+      "key": "patientEmail",
+      "value": "",
+      "type": "string",
+      "description": "Fill in: test patient's email"
+    },
+    {
+      "key": "patientPassword",
+      "value": "",
+      "type": "string",
+      "description": "Fill in: test patient's password. Do not share"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string",
+      "description": "Fill in: test admin's email"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string",
+      "description": "Fill in: test admin's password. Do not share"
+    },
+    {
+      "key": "allowPermanentChanges",
+      "value": "false",
+      "type": "string",
+      "description": "Set to true to run [PERMANENT] requests"
+    },
+    {
+      "key": "patientNewPassword",
+      "value": "",
+      "type": "string",
+      "description": "Only for Change password"
+    },
+    {
+      "key": "adminNewPassword",
+      "value": "",
+      "type": "string",
+      "description": "Only for Change password"
+    },
+    {
+      "key": "appointmentIdToUpdate",
+      "value": "",
+      "type": "string",
+      "description": "Only for Update appointment status"
+    }
+  ]
+}
